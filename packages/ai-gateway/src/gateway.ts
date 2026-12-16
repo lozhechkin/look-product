@@ -6,7 +6,7 @@ import type {
   StyleOverlayRules,
   TenantScopedRepo,
   WardrobeItem,
-} from '@look-product/domain';
+} from '@sprezzo/domain';
 import {
   buildCritiqueUserContext,
   composeCritiqueSystemPrompt,
@@ -16,7 +16,7 @@ import {
   OVERLAY_COMPILER_PROMPT,
   PROMPT_VERSION,
   validateCritiqueVerdict,
-} from '@look-product/prompts';
+} from '@sprezzo/prompts';
 import { DEFAULT_BUDGET_POLICY, evaluateCircuitBreaker, type BudgetPolicy, type CircuitDecision } from './circuit-breaker.js';
 import { computeRealCashCostUsd } from './pricing.js';
 import type { ModelProvider } from './providers/interface.js';

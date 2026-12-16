@@ -1,6 +1,6 @@
 # Copy to apps/api/wrangler.toml (gitignored) and fill in your isolated Cloudflare IDs.
 # Never commit real account IDs, D1 UUIDs, or secrets into git (Open-Source & AD-19 hygiene).
-name = "look-product-api"
+name = "sprezzo-api"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 

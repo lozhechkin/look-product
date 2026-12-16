@@ -1,4 +1,4 @@
-import type { CritiqueVerdict, LookRecord, StyleOverlayRules, WardrobeItem } from '@look-product/domain';
+import type { CritiqueVerdict, LookRecord, StyleOverlayRules, WardrobeItem } from '@sprezzo/domain';
 import { LAYER_0_IMMUTABLE_KERNEL } from './kernel.js';
 
 export const LAYER_1_CRITIQUE_2_0 = [

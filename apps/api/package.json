@@ -1,5 +1,5 @@
 {
-  "name": "@look-product/api",
+  "name": "@sprezzo/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,9 +8,9 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@look-product/ai-gateway": "*",
-    "@look-product/domain": "*",
-    "@look-product/prompts": "*",
+    "@sprezzo/ai-gateway": "*",
+    "@sprezzo/domain": "*",
+    "@sprezzo/prompts": "*",
     "hono": "^4.7.2"
   },
   "devDependencies": {

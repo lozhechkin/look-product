@@ -1,11 +1,11 @@
-# Look Product (`Look Mini App`)
+# Sprezzo
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Open-source, detachable, multi-tenant AI stylist & passive digital wardrobe powered by **Telegram Bot + Telegram Mini App (React + Vite) + Cloudflare Workers / D1 / R2 + Provider-Agnostic AI Gateway**.
 
-## Why Look Product?
-Most wardrobe apps fail on Day 1 because they force users to photograph and tag 100+ garments before showing any value, paywall basic wear statistics, or return hollow flattery instead of actionable outfit critique. Look flips the loop:
+## Why Sprezzo?
+Most wardrobe apps fail on Day 1 because they force users to photograph and tag 100+ garments before showing any value, paywall basic wear statistics, or return hollow flattery instead of actionable outfit critique. Sprezzo flips the loop:
 
 - **Zero-chore onboarding:** Send one morning mirror selfie in Telegram → honest 4-line critique (**Critique 2.0**) in seconds + passive closet auto-extracted with 1-tap confirmation.
 - **Radical honesty + customizable voice:** Direct, objective critique without flattery by default; users personalize tone, strictness, and aesthetic targets ("soften tone", "90s aesthetic", "sprezzatura") in free-form chat via a modular contextual layer (`user_style_overlay`) while keeping safety & anti-biometric invariants immutable.
@@ -40,7 +40,7 @@ Or deploy manually:
 1. Copy `apps/api/wrangler.example.toml` to `apps/api/wrangler.toml` (gitignored) and fill in your D1 `database_id` and `MINIAPP_URL`.
 2. Apply D1 migration: `npx wrangler d1 migrations apply look-product-db --remote`.
 3. Set Worker secrets (`wrangler secret put`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `OPENAI_API_KEY`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET`.
-4. Build Mini App & deploy Worker: `npm run build:miniapp && npm --workspace @look-product/api run deploy`.
+4. Build Mini App & deploy Worker: `npm run build:miniapp && npm --workspace @sprezzo/api run deploy`.
 5. Register Telegram webhook pointing to `https://<your-worker-url>/webhook/telegram` with `secret_token`.
 
 ## Contributing & Security

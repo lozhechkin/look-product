@@ -150,7 +150,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `look-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `sprezzo-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -171,7 +171,7 @@ export function App() {
       <header className="topbar">
         <div>
           <p className="eyebrow">Tailor&apos;s Ledger</p>
-          <h1>Look</h1>
+          <h1>Sprezzo</h1>
         </div>
         {demoMode && <span className="pill">Preview</span>}
       </header>

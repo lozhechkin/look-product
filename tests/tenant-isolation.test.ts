@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TenantScopedRepo } from '@look-product/domain';
+import { TenantScopedRepo } from '@sprezzo/domain';
 import { createSqliteD1 } from './helpers/sqlite-d1.js';
 
 describe('Multi-tenant strict isolation (TenantScopedRepo)', () => {

@@ -1,5 +1,5 @@
 {
-  "name": "@look-product/discovery",
+  "name": "@sprezzo/discovery",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,8 +7,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@look-product/domain": "*",
-    "@look-product/prompts": "*",
-    "@look-product/ai-gateway": "*"
+    "@sprezzo/domain": "*",
+    "@sprezzo/prompts": "*",
+    "@sprezzo/ai-gateway": "*"
   }
 }

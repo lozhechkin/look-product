@@ -1,5 +1,5 @@
 {
-  "name": "@look-product/ai-gateway",
+  "name": "@sprezzo/ai-gateway",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@look-product/domain": "*",
-    "@look-product/prompts": "*"
+    "@sprezzo/domain": "*",
+    "@sprezzo/prompts": "*"
   }
 }

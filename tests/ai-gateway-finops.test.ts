@@ -5,8 +5,8 @@ import {
   evaluateCircuitBreaker,
   MockModelProvider,
   ProductAIGateway,
-} from '@look-product/ai-gateway';
-import { evaluateGuardrails, TenantScopedRepo } from '@look-product/domain';
+} from '@sprezzo/ai-gateway';
+import { evaluateGuardrails, TenantScopedRepo } from '@sprezzo/domain';
 import { createSqliteD1 } from './helpers/sqlite-d1.js';
 
 describe('Product AI Gateway FinOps, Circuit Breaker & Guardrails', () => {

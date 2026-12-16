@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
-import type { SqlDatabase, SqlStatement } from '@look-product/domain';
+import type { SqlDatabase, SqlStatement } from '@sprezzo/domain';
 import type { MediaBucket } from '../../apps/api/src/env.js';
 
 /**

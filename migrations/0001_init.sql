@@ -1,4 +1,4 @@
--- Look Product Multi-Tenant D1 Schema (SQLite)
+-- Sprezzo Multi-Tenant D1 Schema (SQLite)
 -- Strict tenant_id isolation across every user-facing table.
 -- Zero EXIF/GPS, zero biometrics, real commercial cash cost ledger.
 
