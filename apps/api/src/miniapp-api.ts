@@ -1,5 +1,11 @@
 import type { ProductAIGateway } from '@sprezzo/ai-gateway';
-import { buildWeeklyWardrobeDigest, evaluateGuardrails, sha256Hex, type TenantScopedRepo } from '@sprezzo/domain';
+import {
+  buildDeterministicTravelCapsule,
+  buildWeeklyWardrobeDigest,
+  evaluateGuardrails,
+  sha256Hex,
+  type TenantScopedRepo,
+} from '@sprezzo/domain';
 import { Hono } from 'hono';
 import type { WorkerEnv } from './env.js';
 import { constantTimeEqual, signMediaToken, verifyMediaToken, verifyTelegramInitData } from './telegram-auth.js';
@@ -80,20 +86,21 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const nowIso = new Date().toISOString();
     const monthPrefix = nowIso.slice(0, 7);
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const [mtdRealApiCostUsd, avgSessionCostUsd, circuit] = await Promise.all([
+    const [mtdRealApiCostUsd, avgSessionCostUsd, circuit, cohorts] = await Promise.all([
       repo.getMtdRealApiSpendUsd(monthPrefix),
       repo.getAvgSessionCostUsd(since24h),
       gateway.getCircuitState(nowIso),
+      repo.getGuardrailsCohortMetrics(nowIso),
     ]);
 
     const guardrails = evaluateGuardrails({
-      startedUsers: 0,
-      usersWithFirstFeedback: 0,
-      d7EligibleUsers: 0,
-      d7RetainedUsers: 0,
-      d3CurrentRetentionPct: 0,
-      d3BaselineRetentionPct: 0,
-      d3SampleSize: 0,
+      startedUsers: cohorts.startedUsers,
+      usersWithFirstFeedback: cohorts.usersWithFirstFeedback,
+      d7EligibleUsers: cohorts.d7EligibleUsers,
+      d7RetainedUsers: cohorts.d7RetainedUsers,
+      d3CurrentRetentionPct: cohorts.d3CurrentRetentionPct,
+      d3BaselineRetentionPct: cohorts.d3CurrentRetentionPct,
+      d3SampleSize: cohorts.d3SampleSize,
       avgRealCostPerSessionUsd: avgSessionCostUsd,
       mtdRealApiCostUsd,
       workingMonthlyApiCapUsd: Number(c.env.WORKING_MONTHLY_API_CAP_USD ?? 300),
@@ -102,6 +109,7 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     return c.json({
       generatedAt: nowIso,
       circuit,
+      cohorts,
       guardrails,
     });
   });
@@ -156,6 +164,16 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       ctx.deps.repo.listLooks(ctx.tenant.tenantId, 30),
     ]);
     return c.json(buildWeeklyWardrobeDigest(wardrobe, looks));
+  });
+
+  app.get('/api/me/capsule', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if (!ctx) return c.json({ error: 'unauthorized' }, 401);
+    const days = Number(c.req.query('days') ?? 3);
+    const occasion = (c.req.query('occasion') ?? 'поездка').trim() || 'поездка';
+    const rainyOrCold = c.req.query('rainy') === '1' || c.req.query('rainy') === 'true';
+    const wardrobe = await ctx.deps.repo.listWardrobe(ctx.tenant.tenantId);
+    return c.json(buildDeterministicTravelCapsule(wardrobe, { days, occasion, rainyOrCold }));
   });
 
   app.post('/api/me/wardrobe/:itemId/confirm', async (c) => {

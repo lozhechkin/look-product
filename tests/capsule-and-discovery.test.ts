@@ -6,18 +6,19 @@ import {
   type WardrobeItem,
 } from '@sprezzo/domain';
 import { MockModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
-import { DISCOVERY_OPPORTUNITY_TREE, runAutonomousDiscoveryEval } from '@sprezzo/discovery';
+import { DISCOVERY_OPPORTUNITY_TREE, generateAutonomousSyncBrief, runAutonomousDiscoveryEval } from '@sprezzo/discovery';
+import { createApp } from '../apps/api/src/miniapp-api.js';
 import { handleTelegramUpdate, type TelegramClient } from '../apps/api/src/telegram-bot.js';
 import type { WorkerEnv } from '../apps/api/src/env.js';
 import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';
 
 describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt', () => {
-  it('passes all 11 zero-cost Autonomous Discovery stress-test evals and has H-01..H-07 tree', () => {
-    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(7);
+  it('passes all 15 zero-cost Autonomous Discovery stress-test evals and has H-01..H-09 tree', () => {
+    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(9);
     const report = runAutonomousDiscoveryEval();
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.total);
-    expect(report.total).toBe(11);
+    expect(report.total).toBe(15);
   });
 
   it('builds a deterministic Tier 0 ($0) travel capsule with <=2 shoes and explicit wardrobe gaps', () => {
@@ -143,5 +144,71 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
     // Verify $0 added to API ledger by /outfit, /capsule, and /digest
     const costAfterTier0 = await repo.getMtdRealApiSpendUsd('2026-12');
     expect(costAfterTier0).toBe(costAfterPhoto);
+
+    // 4. 1-tap feedback callbacks (H-08) & live SQL cohort pulse (H-09)
+    const fbUseful = await handleTelegramUpdate({
+      update: {
+        update_id: 6,
+        callback_query: { id: 'cb1', from: { id: 777 }, data: 'fb:useful:look_test1' },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-16T08:05:00Z',
+    });
+    expect(fbUseful.action).toBe('feedback_probe_useful');
+
+    // Simulate a second user who started 8 days earlier and returned on day 7 (D7 retained)
+    await repo.recordProductEvent({ tenantHash: 'u_ret', eventName: 'onboarding_started', nowIso: '2026-12-08T08:00:00Z' });
+    await repo.recordProductEvent({ tenantHash: 'u_ret', eventName: 'first_feedback_or_look_completed', nowIso: '2026-12-08T08:02:00Z' });
+    await repo.recordProductEvent({ tenantHash: 'u_ret', eventName: 'weekly_digest_viewed', nowIso: '2026-12-15T09:00:00Z' });
+
+    const cohorts = await repo.getGuardrailsCohortMetrics('2026-12-16T10:00:00Z');
+    expect(cohorts.startedUsers).toBe(2);
+    expect(cohorts.usersWithFirstFeedback).toBe(2);
+    expect(cohorts.d7EligibleUsers).toBe(1);
+    expect(cohorts.d7RetainedUsers).toBe(1);
+    expect(cohorts.probeUsefulCount).toBe(1);
+    expect(cohorts.hallucinationFlagCount).toBe(0);
+
+    // Verify /api/admin/pulse returns live SQL cohorts & Sync Brief renders cleanly
+    const app = createApp(() => ({ repo, gateway, telegramClient: tg }));
+    const pulseRes = await app.request(
+      'http://localhost/api/admin/pulse',
+      { headers: { Authorization: 'Bearer admin-secret' } },
+      env
+    );
+    expect(pulseRes.status).toBe(200);
+    const pulse = (await pulseRes.json()) as {
+      cohorts: { startedUsers: number; usersWithFirstFeedback: number; probeUsefulRatePct: number; hallucinationRatePct: number; overlayAdoptionPct: number };
+      guardrails: {
+        onboardingConversionPct: number;
+        retentionD7Pct: number;
+        retentionD3CurrentPct: number;
+        retentionD3BaselinePct: number;
+        retentionD3RelativeDropPct: number;
+        sampleSize: number;
+        avgRealCostPerSessionUsd: number;
+        mtdRealApiCostUsd: number;
+        alerts: string[];
+        autoRollbackRecommended: boolean;
+      };
+    };
+    expect(pulse.cohorts.startedUsers).toBe(2);
+    expect(pulse.guardrails.onboardingConversionPct).toBe(100);
+    expect(pulse.guardrails.retentionD7Pct).toBe(100);
+
+    const brief = generateAutonomousSyncBrief({
+      syncNumber: 2,
+      dateIso: '2026-12-16T10:00:00Z',
+      guardrails: pulse.guardrails,
+      cohorts: pulse.cohorts,
+      opportunityTree: DISCOVERY_OPPORTUNITY_TREE,
+      evalReport: runAutonomousDiscoveryEval(),
+    });
+    expect(brief).toContain('SPREZZO — SYNC BRIEF #2');
+    expect(brief).toContain('Onboarding conversion:** 100%');
   });
 });

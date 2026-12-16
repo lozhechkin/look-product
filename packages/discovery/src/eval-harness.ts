@@ -1,7 +1,9 @@
 import {
+  buildCritiqueUserContext,
   composeCritiqueSystemPrompt,
   heuristicParseOverlayInstruction,
   LAYER_0_IMMUTABLE_KERNEL,
+  PROMPT_VERSION,
   validateCritiqueVerdict,
 } from '@sprezzo/prompts';
 import {
@@ -11,6 +13,8 @@ import {
   type LookRecord,
   type WardrobeItem,
 } from '@sprezzo/domain';
+import { DISCOVERY_OPPORTUNITY_TREE } from './opportunity-tree.js';
+import { generateAutonomousSyncBrief } from './sync-brief.js';
 
 export interface EvalCaseResult {
   id: string;
@@ -183,6 +187,78 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
     id: 'EV-11-tier0-weekly-digest-math',
     passed: digestOk,
     detail: `7dLooks=${digest.looksLast7Days}, avg=${digest.avgScoreLast7Days}, topCombos=${digest.topCombos.length}, underworn=${digest.underwornGems.length}`,
+  });
+
+  // 8. Discovery Cycle #3: critique-2.0.3 strict worn-vs-closet separation
+  const userCtx = buildCritiqueUserContext({
+    occasion: 'ужин',
+    wardrobe: sampleWardrobe,
+    recentLooks: [],
+  });
+  const separationOk =
+    PROMPT_VERSION === 'critique-2.0.3' &&
+    LAYER_0_IMMUTABLE_KERNEL.includes('AVAILABLE CLOSET ITEMS FOR SWAPS ONLY') &&
+    userCtx.includes('CURRENTLY WORN OUTFIT IN PHOTO') &&
+    userCtx.includes('AVAILABLE CLOSET ITEMS FOR SWAPS ONLY');
+  results.push({
+    id: 'EV-12-critique203-worn-vs-closet-separation',
+    passed: separationOk,
+    detail: `version=${PROMPT_VERSION}, strictWornVsCloset=${separationOk}`,
+  });
+
+  // 9. Discovery Cycle #3: Opportunity tree tracks H-08 and H-09 as shipped
+  const hasH8H9 =
+    DISCOVERY_OPPORTUNITY_TREE.some((h) => h.id === 'H-08' && h.status === 'shipped') &&
+    DISCOVERY_OPPORTUNITY_TREE.some((h) => h.id === 'H-09' && h.status === 'shipped');
+  results.push({
+    id: 'EV-13-opportunity-tree-h08-h09-shipped',
+    passed: hasH8H9,
+    detail: `totalHypotheses=${DISCOVERY_OPPORTUNITY_TREE.length}, H08_H09_shipped=${hasH8H9}`,
+  });
+
+  // 10. Discovery Cycle #3: Autonomous Sync Brief adheres to Meta-Instruction §0 & zero PII
+  const brief = generateAutonomousSyncBrief({
+    syncNumber: 2,
+    dateIso: '2026-12-16T08:45:00Z',
+    guardrails: snap,
+    cohorts: {
+      startedUsers: 20,
+      usersWithFirstFeedback: 14,
+      probeUsefulRatePct: 45,
+      hallucinationRatePct: 2,
+      overlayAdoptionPct: 30,
+    },
+    opportunityTree: DISCOVERY_OPPORTUNITY_TREE,
+    evalReport: { generatedAt: '2026-12-16T08:45:00Z', total: 13, passed: 13, failed: 0, results: [] },
+  });
+  const briefOk =
+    brief.includes('SPREZZO — SYNC BRIEF #2') &&
+    brief.includes('docs/sprezzo/syncs/2026-12-16-sync-02-protocol.md') &&
+    brief.includes('ProbeUseful=45%') &&
+    brief.includes('TRIGGERED');
+  results.push({
+    id: 'EV-14-sync-brief-meta-instruction-compliance',
+    passed: briefOk,
+    detail: `briefLen=${brief.length}, metaInstruction0=${briefOk}`,
+  });
+
+  // 11. Unit-cost guardrail flags breach cleanly when avg > $0.05/session
+  const breachSnap = evaluateGuardrails({
+    startedUsers: 20,
+    usersWithFirstFeedback: 15,
+    d7EligibleUsers: 10,
+    d7RetainedUsers: 3,
+    d3CurrentRetentionPct: 40,
+    d3BaselineRetentionPct: 40,
+    d3SampleSize: 20,
+    avgRealCostPerSessionUsd: 0.072,
+    mtdRealApiCostUsd: 120,
+  });
+  const hasUnitCostAlert = breachSnap.alerts.some((a) => a.toLowerCase().includes('unit-cost') || a.includes('0.05'));
+  results.push({
+    id: 'EV-15-unit-cost-breach-detection',
+    passed: hasUnitCostAlert && breachSnap.onboardingConversionPct > 50 && breachSnap.retentionD7Pct >= 20,
+    detail: `unitCostAlert=${hasUnitCostAlert}, avg=$${breachSnap.avgRealCostPerSessionUsd}, alerts=${breachSnap.alerts.length}`,
   });
 
   const passed = results.filter((r) => r.passed).length;

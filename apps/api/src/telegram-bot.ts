@@ -110,6 +110,30 @@ export async function handleTelegramUpdate(params: {
       return { ok: true, action: 'item_not_found' };
     }
 
+    if (data.startsWith('fb:useful:')) {
+      const lookId = data.slice('fb:useful:'.length);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'probe_useful',
+        featureFlags: { lookId },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, 'Спасибо! Зафиксировал полезную пробу.');
+      return { ok: true, action: 'feedback_probe_useful' };
+    }
+
+    if (data.startsWith('fb:wrong:')) {
+      const lookId = data.slice('fb:wrong:'.length);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'hallucination_flag',
+        featureFlags: { lookId },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, 'Зафиксировал ошибку факта — учту в калибровке.');
+      return { ok: true, action: 'feedback_hallucination_flag' };
+    }
+
     await tg.answerCallbackQuery(update.callback_query.id, 'Ок');
     return { ok: true, action: 'callback_noop' };
   }
@@ -315,6 +339,10 @@ export async function handleTelegramUpdate(params: {
         .map((item) => [
           { text: `✓ Подтвердить: ${item.code} ${item.title.slice(0, 28)}`, callback_data: `confirm:${item.itemId}` },
         ]);
+      inlineKeyboard.push([
+        { text: '👍 Полезно', callback_data: `fb:useful:${saved.look.lookId}` },
+        { text: '⚠️ Ошибка факта', callback_data: `fb:wrong:${saved.look.lookId}` },
+      ]);
       if (env.MINIAPP_URL) {
         inlineKeyboard.push([{ text: 'Открыть гардероб', web_app: { url: env.MINIAPP_URL } }]);
       }

@@ -493,6 +493,110 @@ export class TenantScopedRepo {
       .run();
   }
 
+  /**
+   * Computes live anonymized cohort & quality metrics directly from product_events
+   * for /api/admin/pulse and Guardrails v1.0 evaluation (zero PII, zero raw photos).
+   */
+  async getGuardrailsCohortMetrics(nowIso: string = new Date().toISOString()): Promise<{
+    startedUsers: number;
+    usersWithFirstFeedback: number;
+    d7EligibleUsers: number;
+    d7RetainedUsers: number;
+    d3SampleSize: number;
+    d3CurrentRetentionPct: number;
+    probeUsefulCount: number;
+    hallucinationFlagCount: number;
+    totalLooksCompleted: number;
+    probeUsefulRatePct: number;
+    hallucinationRatePct: number;
+    overlayAdoptionPct: number;
+  }> {
+    const rowsRes = await this.db
+      .prepare('SELECT tenant_hash, event_name, created_at FROM product_events ORDER BY created_at ASC')
+      .all<Record<string, unknown>>();
+    const events = rowsRes.results.map((r) => ({
+      tenantHash: String(r.tenant_hash),
+      eventName: String(r.event_name),
+      ts: Date.parse(String(r.created_at)),
+    }));
+
+    const nowMs = Date.parse(nowIso);
+    const dayMs = 24 * 60 * 60 * 1000;
+    const firstStartByUser = new Map<string, number>();
+    const feedbackUsers = new Set<string>();
+    const overlayUsers = new Set<string>();
+    const returningEvents = new Set([
+      'first_feedback_or_look_completed',
+      'outfit_requested',
+      'capsule_requested',
+      'weekly_digest_viewed',
+      'item_confirmed',
+      'style_overlay_updated',
+    ]);
+
+    let probeUsefulCount = 0;
+    let hallucinationFlagCount = 0;
+    let totalLooksCompleted = 0;
+
+    for (const ev of events) {
+      if (ev.eventName === 'onboarding_started') {
+        const prev = firstStartByUser.get(ev.tenantHash);
+        if (prev === undefined || ev.ts < prev) firstStartByUser.set(ev.tenantHash, ev.ts);
+      } else if (ev.eventName === 'first_feedback_or_look_completed') {
+        feedbackUsers.add(ev.tenantHash);
+        totalLooksCompleted += 1;
+      } else if (ev.eventName === 'style_overlay_updated') {
+        overlayUsers.add(ev.tenantHash);
+      } else if (ev.eventName === 'probe_useful') {
+        probeUsefulCount += 1;
+      } else if (ev.eventName === 'hallucination_flag') {
+        hallucinationFlagCount += 1;
+      }
+    }
+
+    const startedUsers = firstStartByUser.size;
+    let usersWithFirstFeedback = 0;
+    let d7EligibleUsers = 0;
+    let d7RetainedUsers = 0;
+    let d3SampleSize = 0;
+    let d3RetainedUsers = 0;
+
+    for (const [user, startTs] of firstStartByUser.entries()) {
+      if (feedbackUsers.has(user)) usersWithFirstFeedback += 1;
+      const ageDays = (nowMs - startTs) / dayMs;
+      if (ageDays >= 3) {
+        d3SampleSize += 1;
+        const retainedD3 = events.some(
+          (e) => e.tenantHash === user && returningEvents.has(e.eventName) && e.ts - startTs >= 2.5 * dayMs
+        );
+        if (retainedD3) d3RetainedUsers += 1;
+      }
+      if (ageDays >= 7) {
+        d7EligibleUsers += 1;
+        const retainedD7 = events.some(
+          (e) => e.tenantHash === user && returningEvents.has(e.eventName) && e.ts - startTs >= 6 * dayMs
+        );
+        if (retainedD7) d7RetainedUsers += 1;
+      }
+    }
+
+    const pct = (n: number, d: number) => (d > 0 ? Number(((n / d) * 100).toFixed(1)) : 0);
+    return {
+      startedUsers,
+      usersWithFirstFeedback,
+      d7EligibleUsers,
+      d7RetainedUsers,
+      d3SampleSize,
+      d3CurrentRetentionPct: pct(d3RetainedUsers, d3SampleSize),
+      probeUsefulCount,
+      hallucinationFlagCount,
+      totalLooksCompleted,
+      probeUsefulRatePct: pct(probeUsefulCount, totalLooksCompleted),
+      hallucinationRatePct: pct(hallucinationFlagCount, totalLooksCompleted),
+      overlayAdoptionPct: pct(overlayUsers.size, startedUsers),
+    };
+  }
+
   private mapWardrobeRow(row: Record<string, unknown>): WardrobeItem {
     return {
       itemId: String(row.item_id),

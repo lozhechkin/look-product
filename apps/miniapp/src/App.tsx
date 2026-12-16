@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { getTelegramInitData, miniAppApi, type MiniAppItem, type MiniAppLook, type MiniAppOverlay } from './api.js';
+import {
+  getTelegramInitData,
+  miniAppApi,
+  type MiniAppCapsule,
+  type MiniAppDigest,
+  type MiniAppItem,
+  type MiniAppLook,
+  type MiniAppOverlay,
+} from './api.js';
 
 type Tab = 'looks' | 'wardrobe' | 'style' | 'data';
 
@@ -49,6 +57,10 @@ export function App() {
   const [looks, setLooks] = useState<MiniAppLook[]>([]);
   const [items, setItems] = useState<MiniAppItem[]>([]);
   const [overlay, setOverlay] = useState<MiniAppOverlay | null>(null);
+  const [digest, setDigest] = useState<MiniAppDigest | null>(null);
+  const [capsule, setCapsule] = useState<MiniAppCapsule | null>(null);
+  const [capsuleDays, setCapsuleDays] = useState(3);
+  const [capsuleOccasion, setCapsuleOccasion] = useState('командировка');
   const [styleInput, setStyleInput] = useState('');
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
@@ -59,17 +71,30 @@ export function App() {
       setDemoMode(true);
       setLooks(DEMO_LOOKS);
       setItems(DEMO_ITEMS);
+      setDigest({
+        generatedAt: new Date().toISOString(),
+        totalActiveItems: DEMO_ITEMS.length,
+        confirmedItems: 1,
+        looksLast7Days: 1,
+        avgScoreLast7Days: 8,
+        topCombos: [{ title: 'Топ-1 образ (офис, +12)', score: 8, source: 'history', detail: DEMO_LOOKS[0]!.review.whatWorks }],
+        workhorses: [DEMO_ITEMS[1]!],
+        underwornGems: [DEMO_ITEMS[0]!],
+        summaryText: 'Демо-дайджест недели.',
+      });
       return;
     }
     try {
-      const [l, w, s] = await Promise.all([
+      const [l, w, s, d] = await Promise.all([
         miniAppApi.listLooks(),
         miniAppApi.listWardrobe(),
         miniAppApi.getStyle(),
+        miniAppApi.getDigest(),
       ]);
       setLooks(l.looks);
       setItems(w.items);
       setOverlay(s.overlay);
+      setDigest(d);
     } catch {
       setStatusMsg('Не удалось загрузить данные. Откройте Mini App из Telegram-бота.');
     }
@@ -80,6 +105,25 @@ export function App() {
     window.Telegram?.WebApp?.expand?.();
     void loadAll();
   }, []);
+
+  async function onBuildCapsule() {
+    if (demoMode) {
+      setCapsule({
+        days: capsuleDays,
+        occasion: capsuleOccasion,
+        selectedItems: items,
+        dayPlans: Array.from({ length: capsuleDays }, (_, i) => ({
+          day: i + 1,
+          items,
+          note: `Демо-капсула (${capsuleOccasion})`,
+        })),
+        gaps: ['В демо-шкафу нет обуви — в живом боте подтянется автоматически.'],
+      });
+      return;
+    }
+    const built = await miniAppApi.getCapsule(capsuleDays, capsuleOccasion, false);
+    setCapsule(built);
+  }
 
   async function onConfirm(itemId: string) {
     if (demoMode) {
@@ -227,6 +271,55 @@ export function App() {
 
       {tab === 'wardrobe' && (
         <section className="stack">
+          {digest && (
+            <div className="card">
+              <div className="card-head">
+                <span className="code">Дайджест · 7 дней · $0</span>
+                <span className="meta">
+                  Образов: {digest.looksLast7Days}
+                  {digest.avgScoreLast7Days !== null ? ` · ср. ${digest.avgScoreLast7Days}/10` : ''}
+                </span>
+              </div>
+              {digest.underwornGems.length > 0 && (
+                <p className="meta">
+                  Залежались в шкафу: {digest.underwornGems.map((g) => `${g.code} ${g.title}`).join(', ')}
+                </p>
+              )}
+              <div className="actions">
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  max={14}
+                  value={capsuleDays}
+                  onChange={(e) => setCapsuleDays(Number(e.target.value) || 3)}
+                  aria-label="Дней в поездке"
+                />
+                <input
+                  className="input"
+                  type="text"
+                  value={capsuleOccasion}
+                  onChange={(e) => setCapsuleOccasion(e.target.value)}
+                  placeholder="Повод поездки"
+                  aria-label="Повод поездки"
+                />
+                <button className="btn-secondary" onClick={() => void onBuildCapsule()}>
+                  Собрать капсулу ($0)
+                </button>
+              </div>
+              {capsule && (
+                <div className="overlay-box">
+                  <p>
+                    <strong>
+                      Капсула на {capsule.days} дн. ({capsule.occasion}):
+                    </strong>{' '}
+                    {capsule.selectedItems.map((i) => i.title).join(', ') || 'пока мало вещей'}
+                  </p>
+                  {capsule.gaps.length > 0 && <p className="meta">Пробелы: {capsule.gaps.join(' · ')}</p>}
+                </div>
+              )}
+            </div>
+          )}
           {mergeSource && (
             <div className="notice">
               Выбери целевую вещь для склейки дубля или{' '}

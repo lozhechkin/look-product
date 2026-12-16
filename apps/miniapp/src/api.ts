@@ -25,6 +25,26 @@ export interface MiniAppItem {
   wearCount: number;
 }
 
+export interface MiniAppDigest {
+  generatedAt: string;
+  totalActiveItems: number;
+  confirmedItems: number;
+  looksLast7Days: number;
+  avgScoreLast7Days: number | null;
+  topCombos: Array<{ title: string; score: number | null; source: string; detail: string }>;
+  workhorses: MiniAppItem[];
+  underwornGems: MiniAppItem[];
+  summaryText: string;
+}
+
+export interface MiniAppCapsule {
+  days: number;
+  occasion: string;
+  selectedItems: MiniAppItem[];
+  dayPlans: Array<{ day: number; items: MiniAppItem[]; note: string }>;
+  gaps: string[];
+}
+
 export interface MiniAppOverlay {
   version: number;
   rawUserInstruction: string;
@@ -72,6 +92,11 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 export const miniAppApi = {
   listLooks: () => apiFetch<{ looks: MiniAppLook[] }>('/api/me/looks'),
   listWardrobe: () => apiFetch<{ items: MiniAppItem[] }>('/api/me/wardrobe'),
+  getDigest: () => apiFetch<MiniAppDigest>('/api/me/digest'),
+  getCapsule: (days: number, occasion: string, rainy: boolean) =>
+    apiFetch<MiniAppCapsule>(
+      `/api/me/capsule?days=${encodeURIComponent(days)}&occasion=${encodeURIComponent(occasion)}&rainy=${rainy ? '1' : '0'}`
+    ),
   confirmItem: (itemId: string) => apiFetch<{ ok: true }>(`/api/me/wardrobe/${encodeURIComponent(itemId)}/confirm`, { method: 'POST' }),
   mergeItems: (sourceItemId: string, targetItemId: string) =>
     apiFetch<{ ok: true }>('/api/me/wardrobe/merge', {
