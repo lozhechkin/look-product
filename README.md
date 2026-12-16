@@ -28,7 +28,12 @@ npm install
 npm run check   # typecheck + full Vitest suite (real SQLite D1) + Mini App production build
 ```
 
-## 60-Second Self-Hosted Deployment (Cloudflare + Telegram)
+## Zero-Terminal Deployment (Cloudflare Workers Builds — Recommended)
+1. In Cloudflare Dashboard, open `Workers & Pages → sprezzo-api → Settings → Build → Connect Git` and select your fork/repo (`main`).
+2. Set Build command: `npm install`, Deploy command: `npm run deploy:cf`, and Build env vars: `D1_DATABASE_ID` + `MINIAPP_URL`.
+3. In `Settings → Variables and Secrets`, add `TELEGRAM_BOT_TOKEN`, `OPENAI_API_KEY`, `TELEGRAM_WEBHOOK_SECRET`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET` (Type: Secret).
+
+## 60-Second CLI Self-Hosted Deployment (Cloudflare + Telegram)
 1. Create a Telegram bot via `@BotFather` and grab `TELEGRAM_BOT_TOKEN`.
 2. Create a project-scoped `OPENAI_API_KEY` (recommended: set a monthly hard spend cap in OpenAI billing).
 3. Run the interactive bootstrap script (generates local gitignored `apps/api/wrangler.toml`, uploads secrets to Cloudflare Workers, applies D1 migrations, builds the Mini App, deploys the Worker, and registers the Telegram webhook):
