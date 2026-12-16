@@ -1,5 +1,5 @@
 {
-  "name": "@look-product/prompts",
+  "name": "@sprezzo/prompts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@look-product/domain": "*"
+    "@sprezzo/domain": "*"
   }
 }

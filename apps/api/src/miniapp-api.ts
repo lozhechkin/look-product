@@ -1,5 +1,5 @@
-import type { ProductAIGateway } from '@look-product/ai-gateway';
-import { buildWeeklyWardrobeDigest, evaluateGuardrails, sha256Hex, type TenantScopedRepo } from '@look-product/domain';
+import type { ProductAIGateway } from '@sprezzo/ai-gateway';
+import { buildWeeklyWardrobeDigest, evaluateGuardrails, sha256Hex, type TenantScopedRepo } from '@sprezzo/domain';
 import { Hono } from 'hono';
 import type { WorkerEnv } from './env.js';
 import { constantTimeEqual, signMediaToken, verifyMediaToken, verifyTelegramInitData } from './telegram-auth.js';
@@ -14,7 +14,7 @@ export interface AppDependencies {
 export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   const app = new Hono<{ Bindings: WorkerEnv }>();
 
-  app.get('/health', (c) => c.json({ ok: true, service: 'look-product-api' }));
+  app.get('/health', (c) => c.json({ ok: true, service: 'sprezzo-api' }));
 
   // 1) Telegram Bot Webhook (secret-token verified)
   app.post('/webhook/telegram', async (c) => {

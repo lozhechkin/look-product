@@ -1,5 +1,5 @@
-import type { StyleOverlayRules } from '@look-product/domain';
-import { DEFAULT_OVERLAY_RULES } from '@look-product/domain';
+import type { StyleOverlayRules } from '@sprezzo/domain';
+import { DEFAULT_OVERLAY_RULES } from '@sprezzo/domain';
 
 export const OVERLAY_COMPILER_PROMPT = [
   'Convert the user\'s free-form styling instruction into a JSON StyleOverlayRules object.',

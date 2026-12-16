@@ -4,7 +4,7 @@ import {
   heuristicParseOverlayInstruction,
   LAYER_0_IMMUTABLE_KERNEL,
   validateCritiqueVerdict,
-} from '@look-product/prompts';
+} from '@sprezzo/prompts';
 
 describe('3-Layer Prompt Architecture (Critique 2.0 + user_style_overlay)', () => {
   it('always preserves Layer 0 immutable safety & anti-biometrics kernel even with custom user overlays', () => {

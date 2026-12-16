@@ -1,6 +1,6 @@
-# Contributing to Look Product
+# Contributing to Sprezzo
 
-Thank you for contributing! Look Product is an Open-Source (MIT) multi-tenant AI stylist, passive wardrobe, and autonomous PDLC (Discovery + Delivery) testbed.
+Thank you for contributing! Sprezzo is an Open-Source (MIT) multi-tenant AI stylist, passive wardrobe, and autonomous PDLC (Discovery + Delivery) testbed.
 
 ## Core Tenets (please uphold in every PR)
 1. **Unit-Cost Discipline:** Keep session real cash cost `<= $0.05/session` via tiered model routing and deterministic Tier 0 code.

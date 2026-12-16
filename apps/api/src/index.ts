@@ -1,5 +1,5 @@
-import { MockModelProvider, OpenAIModelProvider, ProductAIGateway } from '@look-product/ai-gateway';
-import { TenantScopedRepo } from '@look-product/domain';
+import { MockModelProvider, OpenAIModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
+import { TenantScopedRepo } from '@sprezzo/domain';
 import type { WorkerEnv } from './env.js';
 import { createApp } from './miniapp-api.js';
 

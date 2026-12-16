@@ -1,18 +1,18 @@
 ---
-title: Look Product
+title: Sprezzo
 kind: code
 status: active
 sensitivity: public
 updated: 2026-12-16
-repo: https://github.com/lozhechkin/look-product
+repo: https://github.com/lozhechkin/sprezzo
 next: Первый живой деплой на Cloudflare Workers и валидация F&F-когорты + Autonomous Discovery Cycle #2
 tags: [ai, look, product, multi-tenant, finops, open-source]
 links: []
 ---
-# Look Product
+# Sprezzo
 
 ## Цель
-Open-source (MIT) отчуждаемый масштабируемый multi-tenant AI-стилист и пассивный гардероб (`Look Mini App`: Telegram Bot + React/Vite Mini App + Cloudflare Workers/D1/R2 + Product AI Gateway), развиваемый в цикле Autonomous Discovery + Delivery.
+Open-source (MIT) отчуждаемый масштабируемый multi-tenant AI-стилист и пассивный гардероб (`Sprezzo Mini App`: Telegram Bot + React/Vite Mini App + Cloudflare Workers/D1/R2 + Product AI Gateway), развиваемый в цикле Autonomous Discovery + Delivery.
 
 ## Текущее состояние
 - **2026-12-16 · Открыт под MIT License:** добавлены `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md` и 60-секундный bootstrap-скрипт `scripts/deploy-setup.sh` (без хардкода ID аккаунтов и секретов).

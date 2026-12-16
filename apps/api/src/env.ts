@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@look-product/domain';
+import type { SqlDatabase } from '@sprezzo/domain';
 
 export interface MediaBucket {
   put(key: string, value: Uint8Array | ArrayBuffer | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;

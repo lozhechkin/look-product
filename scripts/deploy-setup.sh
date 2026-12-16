@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command interactive bootstrap for Look Product on Cloudflare Workers + D1 + R2 + Telegram.
+# One-command interactive bootstrap for Sprezzo on Cloudflare Workers + D1 + R2 + Telegram.
 # Secrets are entered via `wrangler secret put` and never saved into git or wrangler.toml.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_DIR="$ROOT_DIR/apps/api"
 
-echo "=== Look Product — Cloudflare & Telegram Bootstrap ==="
+echo "=== Sprezzo — Cloudflare & Telegram Bootstrap ==="
 echo "Tip: switch keyboard layout to English before entering tokens."
 read -r -p "Cloudflare D1 database_id (from 'wrangler d1 create look-product-db'): " D1_UUID
 if [[ -z "${D1_UUID}" ]]; then
@@ -52,7 +52,7 @@ echo "Deploying Cloudflare Worker + Mini App static assets..."
 (cd "$API_DIR" && npx wrangler deploy)
 
 echo ""
-read -r -p "Paste the deployed Worker URL (e.g. https://look-product-api.your-sub.workers.dev): " WORKER_URL
+read -r -p "Paste the deployed Worker URL (e.g. https://sprezzo-api.your-sub.workers.dev): " WORKER_URL
 WORKER_URL="${WORKER_URL%/}"
 
 python3 - "$API_DIR/wrangler.toml" "$WORKER_URL" <<'PY'

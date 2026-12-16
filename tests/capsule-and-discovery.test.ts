@@ -4,9 +4,9 @@ import {
   suggestDailyOutfits,
   TenantScopedRepo,
   type WardrobeItem,
-} from '@look-product/domain';
-import { MockModelProvider, ProductAIGateway } from '@look-product/ai-gateway';
-import { DISCOVERY_OPPORTUNITY_TREE, runAutonomousDiscoveryEval } from '@look-product/discovery';
+} from '@sprezzo/domain';
+import { MockModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
+import { DISCOVERY_OPPORTUNITY_TREE, runAutonomousDiscoveryEval } from '@sprezzo/discovery';
 import { handleTelegramUpdate, type TelegramClient } from '../apps/api/src/telegram-bot.js';
 import type { WorkerEnv } from '../apps/api/src/env.js';
 import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';

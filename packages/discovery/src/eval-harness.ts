@@ -3,14 +3,14 @@ import {
   heuristicParseOverlayInstruction,
   LAYER_0_IMMUTABLE_KERNEL,
   validateCritiqueVerdict,
-} from '@look-product/prompts';
+} from '@sprezzo/prompts';
 import {
   buildDeterministicTravelCapsule,
   buildWeeklyWardrobeDigest,
   evaluateGuardrails,
   type LookRecord,
   type WardrobeItem,
-} from '@look-product/domain';
+} from '@sprezzo/domain';
 
 export interface EvalCaseResult {
   id: string;

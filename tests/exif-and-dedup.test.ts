@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isJpeg, sha256Hex, stripJpegExif } from '@look-product/domain';
+import { isJpeg, sha256Hex, stripJpegExif } from '@sprezzo/domain';
 
 function buildSyntheticJpegWithExifGps(): Uint8Array {
   const exifPayload = new TextEncoder().encode('Exif\0\0GPS_LAT_48_2082_LON_16_3738_SECRET');

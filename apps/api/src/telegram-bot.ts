@@ -1,4 +1,4 @@
-import { BudgetKillSwitchError, type ProductAIGateway } from '@look-product/ai-gateway';
+import { BudgetKillSwitchError, type ProductAIGateway } from '@sprezzo/ai-gateway';
 import {
   buildDeterministicTravelCapsule,
   buildWeeklyWardrobeDigest,
@@ -6,8 +6,8 @@ import {
   stripJpegExif,
   suggestDailyOutfits,
   type TenantScopedRepo,
-} from '@look-product/domain';
-import { formatCritiqueForTelegram } from '@look-product/prompts';
+} from '@sprezzo/domain';
+import { formatCritiqueForTelegram } from '@sprezzo/prompts';
 import type { MediaBucket, WorkerEnv } from './env.js';
 
 export interface TelegramUpdate {
@@ -133,7 +133,7 @@ export async function handleTelegramUpdate(params: {
     await tg.sendMessage(
       chatId,
       [
-        'Привет! Я Look — честный AI-стилист и пассивный гардероб без анкет.',
+        'Привет! Я Sprezzo — честный AI-стилист и пассивный гардероб без анкет.',
         '',
         'Просто пришли утреннее селфи в полный рост (можно с подписью повода/погоды).',
         '• Через 15–30 секунд получишь честный разбор по протоколу «Критика 2.0» без лести.',

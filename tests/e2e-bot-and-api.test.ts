@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MockModelProvider, ProductAIGateway } from '@look-product/ai-gateway';
-import { TenantScopedRepo } from '@look-product/domain';
+import { MockModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
+import { TenantScopedRepo } from '@sprezzo/domain';
 import { createApp } from '../apps/api/src/miniapp-api.js';
 import type { TelegramClient } from '../apps/api/src/telegram-bot.js';
 import type { WorkerEnv } from '../apps/api/src/env.js';
