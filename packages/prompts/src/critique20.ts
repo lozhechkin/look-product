@@ -55,9 +55,9 @@ export function buildCritiqueUserContext(params: {
       : '(no past looks yet)';
 
   return [
-    `Occasion / user note: ${params.occasion || 'не указан'}`,
+    `CURRENTLY WORN OUTFIT IN PHOTO (evaluate ONLY what is visibly worn here) — Occasion / user note: ${params.occasion || 'не указан'}`,
     '',
-    'User existing wardrobe:',
+    'AVAILABLE CLOSET ITEMS FOR SWAPS ONLY (DO NOT assume these are worn in the photo; use only for actionableProbe swaps):',
     wardrobeLines,
     '',
     'Recent past looks (for comparative anchoring):',
