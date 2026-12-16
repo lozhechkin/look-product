@@ -1,5 +1,5 @@
 import type { ProductAIGateway } from '@look-product/ai-gateway';
-import { evaluateGuardrails, sha256Hex, type TenantScopedRepo } from '@look-product/domain';
+import { buildWeeklyWardrobeDigest, evaluateGuardrails, sha256Hex, type TenantScopedRepo } from '@look-product/domain';
 import { Hono } from 'hono';
 import type { WorkerEnv } from './env.js';
 import { constantTimeEqual, signMediaToken, verifyMediaToken, verifyTelegramInitData } from './telegram-auth.js';
@@ -146,6 +146,16 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     if (!ctx) return c.json({ error: 'unauthorized' }, 401);
     const items = await ctx.deps.repo.listWardrobe(ctx.tenant.tenantId);
     return c.json({ items });
+  });
+
+  app.get('/api/me/digest', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if (!ctx) return c.json({ error: 'unauthorized' }, 401);
+    const [wardrobe, looks] = await Promise.all([
+      ctx.deps.repo.listWardrobe(ctx.tenant.tenantId),
+      ctx.deps.repo.listLooks(ctx.tenant.tenantId, 30),
+    ]);
+    return c.json(buildWeeklyWardrobeDigest(wardrobe, looks));
   });
 
   app.post('/api/me/wardrobe/:itemId/confirm', async (c) => {

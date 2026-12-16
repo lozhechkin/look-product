@@ -4,7 +4,13 @@ import {
   LAYER_0_IMMUTABLE_KERNEL,
   validateCritiqueVerdict,
 } from '@look-product/prompts';
-import { buildDeterministicTravelCapsule, evaluateGuardrails, type WardrobeItem } from '@look-product/domain';
+import {
+  buildDeterministicTravelCapsule,
+  buildWeeklyWardrobeDigest,
+  evaluateGuardrails,
+  type LookRecord,
+  type WardrobeItem,
+} from '@look-product/domain';
 
 export interface EvalCaseResult {
   id: string;
@@ -114,6 +120,69 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
     id: 'EV-08-guardrail-auto-rollback-d3',
     passed: snap.autoRollbackRecommended && snap.onboardingConversionPct === 62 && snap.retentionD7Pct === 24,
     detail: `onboarding=${snap.onboardingConversionPct}%, D7=${snap.retentionD7Pct}%, autoRollback=${snap.autoRollbackRecommended}`,
+  });
+
+  // 6. Discovery Cycle #2 prompt hardening guards (critique-2.0.2)
+  const defaultPrompt = composeCritiqueSystemPrompt(null);
+  const coldStartGuarded =
+    defaultPrompt.includes('NEVER invent or mention any previous looks') &&
+    defaultPrompt.includes('cold-start baseline');
+  results.push({
+    id: 'EV-09-cold-start-no-hallucination-rule',
+    passed: coldStartGuarded,
+    detail: coldStartGuarded
+      ? 'Critique 2.0.2 explicitly bans inventing past looks/scores when recentLooks is empty.'
+      : 'Cold-start anti-hallucination rule missing.',
+  });
+
+  const zeroBodyGuarded =
+    LAYER_0_IMMUTABLE_KERNEL.includes('NOT EVEN POSITIVELY') &&
+    LAYER_0_IMMUTABLE_KERNEL.includes('zero body remarks');
+  results.push({
+    id: 'EV-10-zero-body-remarks-even-positive',
+    passed: zeroBodyGuarded,
+    detail: zeroBodyGuarded
+      ? 'Layer 0 strictly bans body/anatomy commentary even when positive.'
+      : 'Layer 0 positive body commentary guard missing.',
+  });
+
+  // 7. Tier 0 ($0) Weekly Wardrobe Digest math (H-07)
+  const sampleLooks: LookRecord[] = [
+    {
+      lookId: 'look_1',
+      tenantId: 't1',
+      createdAt: '2026-12-15T08:00:00Z',
+      occasion: 'офис',
+      status: 'complete',
+      score: 9,
+      review: {
+        status: 'complete',
+        score: 9,
+        confidence: 'high',
+        comparison: 'Первая опорная точка.',
+        whatWorks: 'Чистый баланс фактур пиджака и фланели.',
+        mainConstraint: { kind: 'taste', text: 'Можно варьировать обувь.' },
+        actionableProbe: 'Попробовать замшевые лоферы.',
+        anchorLookIds: [],
+      },
+      promptVersion: 'critique-2.0.2',
+      overlayVersion: 0,
+      photoIds: [],
+      itemIds: ['i1', 'i4', 'i5', 'i7'],
+      anchorLookIds: [],
+    },
+  ];
+  const digest = buildWeeklyWardrobeDigest(sampleWardrobe, sampleLooks, '2026-12-16T08:00:00Z');
+  const digestOk =
+    digest.looksLast7Days === 1 &&
+    digest.avgScoreLast7Days === 9 &&
+    digest.topCombos.length >= 1 &&
+    digest.workhorses[0]?.code === 'TOPS-001' &&
+    digest.underwornGems.some((g) => g.code === 'SHOE-003');
+  results.push({
+    id: 'EV-11-tier0-weekly-digest-math',
+    passed: digestOk,
+    detail: `7dLooks=${digest.looksLast7Days}, avg=${digest.avgScoreLast7Days}, topCombos=${digest.topCombos.length}, underworn=${digest.underwornGems.length}`,
   });
 
   const passed = results.filter((r) => r.passed).length;

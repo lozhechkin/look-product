@@ -9,7 +9,7 @@ Most wardrobe apps fail on Day 1 because they force users to photograph and tag 
 
 - **Zero-chore onboarding:** Send one morning mirror selfie in Telegram → honest 4-line critique (**Critique 2.0**) in seconds + passive closet auto-extracted with 1-tap confirmation.
 - **Radical honesty + customizable voice:** Direct, objective critique without flattery by default; users personalize tone, strictness, and aesthetic targets ("soften tone", "90s aesthetic", "sprezzatura") in free-form chat via a modular contextual layer (`user_style_overlay`) while keeping safety & anti-biometric invariants immutable.
-- **Zero-cost utility from your real closet:** `/outfit [occasion]` and `/capsule [days occasion]` build daily outfits and travel capsules deterministically (**Tier 0, $0**) strictly from garments you already own — zero purchase pushing.
+- **Zero-cost utility from your real closet:** `/outfit [occasion]`, `/capsule [days occasion]`, and `/digest` build daily outfits, travel capsules, and weekly wardrobe digests deterministically (**Tier 0, $0**) strictly from garments you already own — zero purchase pushing.
 - **Privacy & multi-tenant isolation:** Strict `tenant_id` scoping on every table, binary JPEG EXIF/GPS stripping before R2 storage, short-TTL (≤15 min) HMAC-signed media URLs, explicit Privacy Proof receipt on first photo, zero facial recognition, `/export` and `/delete_me` in 1 click.
 - **FinOps discipline:** 3-tier model cascade (Tier 0 deterministic code → Tier 1 fast vision/extraction → Tier 2 critique core), real commercial `real_cash_cost_usd` tracking per user/session (`≤ $0.05/session` cap), and 4-stage automatic budget Circuit Breaker (`50% / 75% / 90% / 100%`).
 

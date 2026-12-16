@@ -1,6 +1,7 @@
 import { BudgetKillSwitchError, type ProductAIGateway } from '@look-product/ai-gateway';
 import {
   buildDeterministicTravelCapsule,
+  buildWeeklyWardrobeDigest,
   sha256Hex,
   stripJpegExif,
   suggestDailyOutfits,
@@ -140,7 +141,7 @@ export async function handleTelegramUpdate(params: {
         '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
         '',
         '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
-        'Команды: /outfit [повод] — образы из твоего шкафа ($0), /capsule [дни повод] — капсула в поездку ($0), /export — выгрузка, /delete_me — удаление.',
+        'Команды: /outfit [повод] — образы из твоего шкафа ($0), /capsule [дни повод] — капсула в поездку ($0), /digest — дайджест недели ($0), /export — выгрузка, /delete_me — удаление.',
       ].join('\n'),
       miniAppMarkup
     );
@@ -220,6 +221,18 @@ export async function handleTelegramUpdate(params: {
     ];
     await tg.sendMessage(chatId, lines.join('\n'));
     return { ok: true, action: 'capsule_built' };
+  }
+
+  // 4d) Tier 0 ($0) Weekly Wardrobe Digest (Discovery H-07 — D7 Retention driver)
+  if (text === '/digest') {
+    const [wardrobe, looks] = await Promise.all([
+      repo.listWardrobe(tenant.tenantId),
+      repo.listLooks(tenant.tenantId, 30),
+    ]);
+    const digest = buildWeeklyWardrobeDigest(wardrobe, looks, nowIso);
+    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'weekly_digest_viewed', nowIso });
+    await tg.sendMessage(chatId, digest.summaryText);
+    return { ok: true, action: 'digest_sent' };
   }
 
   // 5) Morning selfie photo flow (Zero-EXIF + SHA-256 dedup + 3-Tier Gateway)
