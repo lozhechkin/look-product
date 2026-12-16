@@ -1,6 +1,7 @@
 {
   "name": "look-product",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -8,7 +9,7 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p packages/domain/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/ai-gateway/tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/miniapp/tsconfig.json --noEmit",
+    "typecheck": "tsc -p packages/domain/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/ai-gateway/tsconfig.json --noEmit && tsc -p packages/discovery/tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/miniapp/tsconfig.json --noEmit",
     "test": "vitest run",
     "build:miniapp": "npm --workspace @look-product/miniapp run build",
     "check": "npm run typecheck && npm run test && npm run build:miniapp"

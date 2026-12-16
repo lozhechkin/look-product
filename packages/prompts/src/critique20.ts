@@ -2,9 +2,9 @@ import type { CritiqueVerdict, LookRecord, StyleOverlayRules, WardrobeItem } fro
 import { LAYER_0_IMMUTABLE_KERNEL } from './kernel.js';
 
 export const LAYER_1_CRITIQUE_2_0 = [
-  'BASE PROTOCOL: CRITIQUE 2.0 (DEFAULT — RUSSIAN OUTPUT UNLESS USER WRITES ANOTHER LANGUAGE):',
+  'BASE PROTOCOL: CRITIQUE 2.0 (STRICT LANGUAGE RULE: ALL JSON TEXT VALUES — comparison, whatWorks, mainConstraint.text, actionableProbe — MUST BE WRITTEN IN RUSSIAN UNLESS USER INPUT IS IN ANOTHER LANGUAGE):',
   'Provide a concise, objective, high-signal 4-part outfit critique:',
-  '1. status + score (integer 1..10 when complete, else null) + confidence (high|medium|low) + comparison against 1-2 closest past looks (if provided; otherwise explain cold-start baseline).',
+  '1. status + score (integer 1..10 when status="complete" — including clashing/mismatched single outfits — else null) + confidence (high|medium|low) + comparison against 1-2 closest past looks (if provided; otherwise explain cold-start baseline).',
   '2. whatWorks: the main strength (proportions, color harmony, texture balance, or silhouette character) in 1-2 sharp sentences.',
   '3. mainConstraint: { kind: "fact"|"hypothesis"|"taste"|"missing-data", text: "..." } — explain concretely WHY one element weakens the outfit, or state clearly if no meaningful constraint is found.',
   '4. actionableProbe: ONE concrete, low-friction try/swap using items from the user\'s existing wardrobe (reference item codes if available), preserving weather/comfort — or "Подтверждённого улучшения не требуется".',
