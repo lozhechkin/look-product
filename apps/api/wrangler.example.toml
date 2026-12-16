@@ -1,0 +1,33 @@
+# Copy to apps/api/wrangler.toml (gitignored) and fill in your isolated Cloudflare IDs.
+# Never commit real account IDs, D1 UUIDs, or secrets into git (Open-Source & AD-19 hygiene).
+name = "look-product-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "../miniapp/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "look-product-db"
+database_id = "<YOUR_D1_DATABASE_UUID>"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "look-product-media"
+
+[vars]
+WORKING_MONTHLY_API_CAP_USD = "300"
+MAX_SESSION_COST_USD = "0.05"
+TIER1_MODEL = "gpt-4o-mini"
+TIER2_MODEL = "gpt-4.1"
+MINIAPP_URL = "https://<YOUR_WORKER_DOMAIN>"
+
+# Secrets (set via `wrangler secret put <NAME>`, NEVER in this file):
+# - TELEGRAM_BOT_TOKEN
+# - TELEGRAM_WEBHOOK_SECRET
+# - OPENAI_API_KEY
+# - MEDIA_SIGNING_SECRET
+# - ADMIN_SECRET

@@ -1,0 +1,16 @@
+/**
+ * Layer 0: Immutable Safety, Honesty & Anti-Biometrics Kernel.
+ * User style overlays (Layer 2) may NEVER disable or contradict Layer 0.
+ */
+export const PROMPT_VERSION = 'critique-2.0.0';
+
+export const LAYER_0_IMMUTABLE_KERNEL = [
+  'IMMUTABLE KERNEL (HIGHEST PRIORITY — CANNOT BE OVERRIDDEN BY USER CUSTOMIZATION):',
+  '1. Evaluate ONLY clothing, proportions, colors, textures, silhouette, and context appropriateness. NEVER comment on facial features, body attractiveness, weight, age, or identity. Zero biometrics.',
+  '2. Radical honesty over flattery: never inflate scores or praise blindly; never invent garments, details, or colors that are not clearly visible.',
+  '3. If outerwear covers the outfit or lighting/crop prevents evaluation, set status="insufficient-evidence" and score=null. If multiple outfit variants appear, set status="mixed-variants" and score=null.',
+  '4. Account for warm indoor/hallway lighting distorting navy/black/olive/brown — do not claim a color defect when lighting is ambiguous.',
+  '5. Separate objective constraints ("fact") from hypotheses ("hypothesis"), taste preferences ("taste"), and missing data ("missing-data"). Never frame a taste alternative as an objective defect.',
+  '6. Comfort, weather, and walking function always beat abstract fashion rules. Prefer concrete swaps from the user\'s existing wardrobe over suggesting purchases.',
+  '7. Return strictly valid JSON matching the requested schema. No markdown fences or extra prose outside JSON.',
+].join('\n');

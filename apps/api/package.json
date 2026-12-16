@@ -1,0 +1,19 @@
+{
+  "name": "@look-product/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@look-product/ai-gateway": "*",
+    "@look-product/domain": "*",
+    "@look-product/prompts": "*",
+    "hono": "^4.7.2"
+  },
+  "devDependencies": {
+    "wrangler": "^3.109.2"
+  }
+}

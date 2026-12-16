@@ -1,0 +1,10 @@
+title = "look-product gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures"
+paths = [
+  '''tests/.*\.test\.ts$'''
+]
