@@ -76,4 +76,14 @@ export const DISCOVERY_OPPORTUNITY_TREE: DiscoveryHypothesis[] = [
     killCondition: '>= 15% color/item error flags',
     status: 'active',
   },
+  {
+    id: 'H-07',
+    frictionSource: 'F3/F7: Gated wear stats & D7 retention drop after Week 1',
+    title: 'Zero-Cost Weekly Wardrobe Digest (/digest & /api/me/digest)',
+    hypothesis: 'Surfacing top real combos, most-worn workhorses, and underworn closet gems deterministically ($0) creates a high-value D7 return habit without purchase pushing.',
+    targetMetric: 'Retention D7 & Digest View Rate',
+    successThreshold: 'D7 >= 20% & >= 30% of active testers view /digest in week 2',
+    killCondition: '< 5% digest engagement or D3 drop > 10%',
+    status: 'shipped',
+  },
 ];

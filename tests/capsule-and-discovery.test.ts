@@ -12,12 +12,12 @@ import type { WorkerEnv } from '../apps/api/src/env.js';
 import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';
 
 describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt', () => {
-  it('passes all 8 zero-cost Autonomous Discovery stress-test evals and has H-01..H-06 tree', () => {
-    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(6);
+  it('passes all 11 zero-cost Autonomous Discovery stress-test evals and has H-01..H-07 tree', () => {
+    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(7);
     const report = runAutonomousDiscoveryEval();
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.total);
-    expect(report.total).toBe(8);
+    expect(report.total).toBe(11);
   });
 
   it('builds a deterministic Tier 0 ($0) travel capsule with <=2 shoes and explicit wardrobe gaps', () => {
@@ -128,7 +128,19 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
     expect(capsuleRes.action).toBe('capsule_built');
     expect(sent[3]).toContain('Капсула на 3 дн.');
 
-    // Verify $0 added to API ledger by /outfit and /capsule
+    const digestRes = await handleTelegramUpdate({
+      update: { update_id: 5, message: { message_id: 5, from: { id: 777 }, chat: { id: 777 }, text: '/digest' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-16T08:04:00Z',
+    });
+    expect(digestRes.action).toBe('digest_sent');
+    expect(sent[4]).toContain('Еженедельный дайджест гардероба');
+
+    // Verify $0 added to API ledger by /outfit, /capsule, and /digest
     const costAfterTier0 = await repo.getMtdRealApiSpendUsd('2026-12');
     expect(costAfterTier0).toBe(costAfterPhoto);
   });
