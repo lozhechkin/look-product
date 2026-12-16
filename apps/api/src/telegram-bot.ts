@@ -1,5 +1,11 @@
 import { BudgetKillSwitchError, type ProductAIGateway } from '@look-product/ai-gateway';
-import { sha256Hex, stripJpegExif, type TenantScopedRepo } from '@look-product/domain';
+import {
+  buildDeterministicTravelCapsule,
+  sha256Hex,
+  stripJpegExif,
+  suggestDailyOutfits,
+  type TenantScopedRepo,
+} from '@look-product/domain';
 import { formatCritiqueForTelegram } from '@look-product/prompts';
 import type { MediaBucket, WorkerEnv } from './env.js';
 
@@ -133,7 +139,8 @@ export async function handleTelegramUpdate(params: {
         '• Вещи сами добавятся в твой шкаф — подтвердишь в 1 тап.',
         '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
         '',
-        'Команды: /export — выгрузка данных, /delete_me — полное удаление аккаунта и фото.',
+        '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
+        'Команды: /outfit [повод] — образы из твоего шкафа ($0), /capsule [дни повод] — капсула в поездку ($0), /export — выгрузка, /delete_me — удаление.',
       ].join('\n'),
       miniAppMarkup
     );
@@ -158,6 +165,61 @@ export async function handleTelegramUpdate(params: {
     }
     await tg.sendMessage(chatId, 'Все твои образы, гардероб, настройки стиля и фотографии полностью удалены.');
     return { ok: true, action: 'hard_deleted' };
+  }
+
+  // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe (Discovery H-01 / H-05)
+  if (text === '/outfit' || text.startsWith('/outfit ')) {
+    const occasion = text.slice('/outfit'.length).trim();
+    const wardrobe = await repo.listWardrobe(tenant.tenantId);
+    const plan = suggestDailyOutfits(wardrobe, occasion);
+    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
+    if (plan.options.length === 0) {
+      await tg.sendMessage(chatId, plan.note);
+      return { ok: true, action: 'outfit_insufficient' };
+    }
+    const lines = [
+      `Подборка из твоего реального шкафа${occasion ? ` (${occasion})` : ''}:`,
+      '',
+      ...plan.options.map(
+        (opt) => `• ${opt.title}: ${opt.items.map((i) => `${i.code} ${i.title}`).join(' + ')}`
+      ),
+      '',
+      plan.note,
+    ];
+    await tg.sendMessage(chatId, lines.join('\n'));
+    return { ok: true, action: 'outfit_suggested' };
+  }
+
+  // 4c) Tier 0 ($0) Travel Capsule planner (Discovery H-05)
+  if (text === '/capsule' || text.startsWith('/capsule ')) {
+    const rawArgs = text.slice('/capsule'.length).trim();
+    const daysMatch = rawArgs.match(/\b(\d{1,2})\b/);
+    const days = daysMatch ? Number(daysMatch[1]) : 3;
+    const occasion = rawArgs.replace(/\b\d{1,2}\b/, '').trim() || 'поездка';
+    const rainyOrCold = /(дожд|холод|прохлад|осень|зим|ветер|rain|cold)/i.test(rawArgs);
+    const wardrobe = await repo.listWardrobe(tenant.tenantId);
+    const capsule = buildDeterministicTravelCapsule(wardrobe, { days, occasion, rainyOrCold });
+    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'capsule_requested', nowIso });
+
+    if (capsule.selectedItems.length === 0) {
+      await tg.sendMessage(
+        chatId,
+        'В пассивном шкафу пока нет вещей для капсулы. Пришли 1–2 утренних селфи, и я соберу капсулу из твоих реальных вещей.'
+      );
+      return { ok: true, action: 'capsule_insufficient' };
+    }
+
+    const lines = [
+      `Капсула на ${capsule.days} дн. (${capsule.occasion}, Tier 0 · $0):`,
+      `Вещей в чемодан: ${capsule.selectedItems.length} — ${capsule.selectedItems.map((i) => `${i.code} ${i.title}`).join(', ')}`,
+      '',
+      ...capsule.dayPlans.map(
+        (dp) => `День ${dp.day}: ${dp.items.map((i) => i.title).join(' + ') || dp.note}`
+      ),
+      ...(capsule.gaps.length > 0 ? ['', 'Пробелы шкафа:', ...capsule.gaps.map((g) => `• ${g}`)] : []),
+    ];
+    await tg.sendMessage(chatId, lines.join('\n'));
+    return { ok: true, action: 'capsule_built' };
   }
 
   // 5) Morning selfie photo flow (Zero-EXIF + SHA-256 dedup + 3-Tier Gateway)
@@ -244,10 +306,15 @@ export async function handleTelegramUpdate(params: {
         inlineKeyboard.push([{ text: 'Открыть гардероб', web_app: { url: env.MINIAPP_URL } }]);
       }
 
-      const replyText = formatCritiqueForTelegram(
-        analysis.verdict,
-        saved.items.map((i) => `${i.code}: ${i.title}`)
-      );
+      const privacyReceipt =
+        recentLooks.length === 0
+          ? '\n\n🔒 Privacy receipt: EXIF/GPS вырезан на лету до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.'
+          : '';
+      const replyText =
+        formatCritiqueForTelegram(
+          analysis.verdict,
+          saved.items.map((i) => `${i.code}: ${i.title}`)
+        ) + privacyReceipt;
       await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
       return { ok: true, action: 'look_analyzed' };
     } catch (err) {

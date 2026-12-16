@@ -1,0 +1,79 @@
+export type HypothesisStatus = 'active' | 'shipped' | 'validated' | 'killed' | 'pivoted';
+
+export interface DiscoveryHypothesis {
+  id: string;
+  frictionSource: string;
+  title: string;
+  hypothesis: string;
+  targetMetric: string;
+  successThreshold: string;
+  killCondition: string;
+  status: HypothesisStatus;
+}
+
+/**
+ * Autonomous Discovery Cycle #1 Opportunity Solution Tree (2026-12-16),
+ * grounded in real 2025–2026 user churn & review signals across Whering, Indyx, Acloset, Fits, Alta, Style AI.
+ */
+export const DISCOVERY_OPPORTUNITY_TREE: DiscoveryHypothesis[] = [
+  {
+    id: 'H-01',
+    frictionSource: 'F5: Hollow AI flattery & agreeableness bias in outfit raters',
+    title: 'Critique 2.0 Radical Honesty Wedge',
+    hypothesis: 'Users return faster when given an honest 4-line critique with typed constraints and abstention statuses instead of inflated 9/10 praise.',
+    targetMetric: 'Retention D7 & Probe Useful Rate',
+    successThreshold: 'D7 >= 20%, Probe Useful >= 35%',
+    killCondition: 'D7 < 10% after 2 prompt iterations',
+    status: 'shipped',
+  },
+  {
+    id: 'H-02',
+    frictionSource: 'F6: Photo privacy & biometric anxiety killing first upload',
+    title: 'Inline Privacy Proof Receipt at Onboarding',
+    hypothesis: 'Explicitly confirming EXIF/GPS stripping, zero face recognition, and 1-click /delete_me during /start and first photo lifts onboarding conversion above 50%.',
+    targetMetric: 'Onboarding Conversion (/start -> first feedback)',
+    successThreshold: '> 50%',
+    killCondition: 'Onboarding <= 35% with privacy receipt live',
+    status: 'shipped',
+  },
+  {
+    id: 'H-03',
+    frictionSource: 'F7: Daily logging fatigue ("Honeycomb -> Churn" cycle)',
+    title: 'Zero-Cost Pull Moments (/outfit & /capsule)',
+    hypothesis: 'Providing instant deterministic /outfit and /capsule planning grounded in the passive closet creates return triggers even on days users do not send selfies.',
+    targetMetric: 'Weekly Returning Styled Users (WRSU) & D7',
+    successThreshold: '>= 25% of D7 users invoke /outfit or /capsule',
+    killCondition: '< 5% adoption across 30 days',
+    status: 'shipped',
+  },
+  {
+    id: 'H-04',
+    frictionSource: 'F1/F2/F3: Paywalled item caps, social clutter, gated wear stats',
+    title: 'Clean Unlimited Tailor\'s Ledger Mini App',
+    hypothesis: 'Uncapped passive wardrobe with free wear counts and zero social feeds yields higher Mini App return rate than cluttered social closet apps.',
+    targetMetric: 'Closet Open Rate (14d)',
+    successThreshold: '>= 50% of active testers open Mini App >= 2x',
+    killCondition: '< 15% Mini App opens (pivot to pure chat)',
+    status: 'shipped',
+  },
+  {
+    id: 'H-05',
+    frictionSource: 'Constitution Tenet 2: Hyper-personalization vs One Size Fits All',
+    title: 'Natural-Language Style Overlay (user_style_overlay)',
+    hypothesis: 'Letting users freely customize tone and target aesthetic in Telegram chat (gentle/strict/90s/sprezzatura) reduces emotional churn from critique.',
+    targetMetric: 'Overlay Adoption & D7 lift among overlay users',
+    successThreshold: '>= 20% users customize tone/style and show higher D7',
+    killCondition: 'Overlay users drop D3 > 10% vs default Critique 2.0',
+    status: 'shipped',
+  },
+  {
+    id: 'H-06',
+    frictionSource: 'F4: Distorted cutouts & warm indoor lighting color errors',
+    title: 'Lighting-Aware Honesty & Clean Crop UX',
+    hypothesis: 'Admitting warm indoor lamp ambiguity instead of criticizing hallucinated color mismatches keeps wrong-fact complaints below 5%.',
+    targetMetric: 'Hallucination / Wrong-Fact Flag Rate',
+    successThreshold: '< 5%',
+    killCondition: '>= 15% color/item error flags',
+    status: 'active',
+  },
+];

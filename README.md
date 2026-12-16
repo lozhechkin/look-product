@@ -1,30 +1,48 @@
 # Look Product (`Look Mini App`)
 
-Detachable, multi-tenant AI stylist & passive digital wardrobe powered by **Telegram Bot + Telegram Mini App (React + Vite) + Cloudflare Workers / D1 / R2 + Provider-Agnostic AI Gateway**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Core Philosophy
+Open-source, detachable, multi-tenant AI stylist & passive digital wardrobe powered by **Telegram Bot + Telegram Mini App (React + Vite) + Cloudflare Workers / D1 / R2 + Provider-Agnostic AI Gateway**.
+
+## Why Look Product?
+Most wardrobe apps fail on Day 1 because they force users to photograph and tag 100+ garments before showing any value, paywall basic wear statistics, or return hollow flattery instead of actionable outfit critique. Look flips the loop:
+
 - **Zero-chore onboarding:** Send one morning mirror selfie in Telegram → honest 4-line critique (**Critique 2.0**) in seconds + passive closet auto-extracted with 1-tap confirmation.
 - **Radical honesty + customizable voice:** Direct, objective critique without flattery by default; users personalize tone, strictness, and aesthetic targets ("soften tone", "90s aesthetic", "sprezzatura") in free-form chat via a modular contextual layer (`user_style_overlay`) while keeping safety & anti-biometric invariants immutable.
-- **Privacy & multi-tenant isolation:** Strict `tenant_id` scoping on every table, binary JPEG EXIF/GPS stripping before R2 storage, short-TTL (≤15 min) HMAC-signed media URLs, zero facial recognition, 1-click export and hard delete.
+- **Zero-cost utility from your real closet:** `/outfit [occasion]` and `/capsule [days occasion]` build daily outfits and travel capsules deterministically (**Tier 0, $0**) strictly from garments you already own — zero purchase pushing.
+- **Privacy & multi-tenant isolation:** Strict `tenant_id` scoping on every table, binary JPEG EXIF/GPS stripping before R2 storage, short-TTL (≤15 min) HMAC-signed media URLs, explicit Privacy Proof receipt on first photo, zero facial recognition, `/export` and `/delete_me` in 1 click.
 - **FinOps discipline:** 3-tier model cascade (Tier 0 deterministic code → Tier 1 fast vision/extraction → Tier 2 critique core), real commercial `real_cash_cost_usd` tracking per user/session (`≤ $0.05/session` cap), and 4-stage automatic budget Circuit Breaker (`50% / 75% / 90% / 100%`).
 
 ## Architecture
 - `migrations/0001_init.sql` — Multi-tenant Cloudflare D1 (SQLite) schema.
-- `packages/domain` — Pure TypeScript domain types, `TenantScopedRepo`, JPEG EXIF stripper, SHA-256 idempotency, Guardrails v1.0 evaluator.
+- `packages/domain` — Pure TypeScript domain types, `TenantScopedRepo`, JPEG EXIF stripper, SHA-256 idempotency, Guardrails v1.0 evaluator, Tier 0 `$0` travel capsule & daily outfit planner.
 - `packages/prompts` — 3-layer prompt engine (Layer 0 immutable kernel, Layer 1 Critique 2.0, Layer 2 `user_style_overlay`).
 - `packages/ai-gateway` — Provider-agnostic AI Gateway (OpenAI adapter + deterministic MockProvider), commercial cash cost ledger, 4-stage Circuit Breaker.
-- `apps/api` — Cloudflare Worker (Hono): Telegram webhook bot, HMAC `initData`-authenticated Mini App REST API, signed R2 media proxy, anonymized admin pulse.
-- `apps/miniapp` — React + Vite SPA in the editorial "tailor's ledger" aesthetic, deployed via Cloudflare Workers Static Assets.
+- `packages/discovery` — Autonomous Discovery Opportunity Solution Tree (`H-01..H-06`) & zero-cost stress-test eval harness.
+- `apps/api` — Cloudflare Worker (Hono): Telegram webhook bot (`/start`, `/outfit`, `/capsule`, `/export`, `/delete_me`, photo flow, natural-language style overlays), HMAC `initData`-authenticated Mini App REST API, signed R2 media proxy, anonymized admin pulse.
+- `apps/miniapp` — React + Vite SPA in the editorial "tailor's ledger" aesthetic, deployed via Cloudflare Workers Static Assets (single origin, zero CORS).
 
-## Local Verification
+## Local Verification (Node 22+)
 ```bash
 npm install
 npm run check   # typecheck + full Vitest suite (real SQLite D1) + Mini App production build
 ```
 
-## Deployment Quickstart
-1. Copy `apps/api/wrangler.example.toml` to `apps/api/wrangler.toml` (gitignored) and fill in your isolated D1 `database_id` and `MINIAPP_URL`.
+## 60-Second Self-Hosted Deployment (Cloudflare + Telegram)
+1. Create a Telegram bot via `@BotFather` and grab `TELEGRAM_BOT_TOKEN`.
+2. Create a project-scoped `OPENAI_API_KEY` (recommended: set a monthly hard spend cap in OpenAI billing).
+3. Run the interactive bootstrap script (generates local gitignored `apps/api/wrangler.toml`, uploads secrets to Cloudflare Workers, applies D1 migrations, builds the Mini App, deploys the Worker, and registers the Telegram webhook):
+```bash
+./scripts/deploy-setup.sh
+```
+
+Or deploy manually:
+1. Copy `apps/api/wrangler.example.toml` to `apps/api/wrangler.toml` (gitignored) and fill in your D1 `database_id` and `MINIAPP_URL`.
 2. Apply D1 migration: `npx wrangler d1 migrations apply look-product-db --remote`.
 3. Set Worker secrets (`wrangler secret put`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `OPENAI_API_KEY`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET`.
 4. Build Mini App & deploy Worker: `npm run build:miniapp && npm --workspace @look-product/api run deploy`.
 5. Register Telegram webhook pointing to `https://<your-worker-url>/webhook/telegram` with `secret_token`.
+
+## Contributing & Security
+- Licensed under the [MIT License](LICENSE).
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and [SECURITY.md](SECURITY.md) for responsible disclosure.

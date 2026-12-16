@@ -2,42 +2,35 @@
 title: Look Product
 kind: code
 status: active
-sensitivity: personal
+sensitivity: public
 updated: 2026-12-16
 repo: https://github.com/lozhechkin/look-product
-next: Применить миграцию D1, задать секреты Telegram/OpenAI в Cloudflare и запустить F&F dogfooding (Спринт 1)
-tags: [ai, look, product, multi-tenant, finops]
+next: Первый живой деплой на Cloudflare Workers и валидация F&F-когорты + Autonomous Discovery Cycle #2
+tags: [ai, look, product, multi-tenant, finops, open-source]
 links: []
 ---
 # Look Product
 
 ## Цель
-Отчуждаемый масштабируемый multi-tenant AI-стилист и пассивный гардероб (`Look Mini App`: Telegram Bot + React/Vite Mini App + Cloudflare Workers/D1/R2 + Product AI Gateway) и полигон автономного Discovery + Delivery цикла AI Workspace.
+Open-source (MIT) отчуждаемый масштабируемый multi-tenant AI-стилист и пассивный гардероб (`Look Mini App`: Telegram Bot + React/Vite Mini App + Cloudflare Workers/D1/R2 + Product AI Gateway), развиваемый в цикле Autonomous Discovery + Delivery.
 
 ## Текущее состояние
-- **2026-12-16 · Спринт 1 собран (`S1-01..S1-06`):** реализованы схема D1 с `TenantScopedRepo`, бинарная очистка EXIF/GPS и SHA-256 дедуп, 3-слойный промпт-движок («Критика 2.0» + `user_style_overlay`), провайдеронезависимый Product AI Gateway (OpenAI adapter + 4-ступенчатый Circuit Breaker + `real_cash_cost_usd` ledger), Cloudflare Worker (Telegram Bot + Mini App API + signed R2 URLs + Guardrails pulse) и React+Vite Mini App («tailor's ledger»).
-- Созданы изолированные ресурсы Cloudflare: D1 `look-product-db` и приватный R2-бакет `look-product-media` (полная изоляция от персонального Look).
-- Все проверки (`typecheck`, `vitest` на реальном SQLite, `vite build`, `gitleaks`) зелёные.
+- **2026-12-16 · Открыт под MIT License:** добавлены `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md` и 60-секундный bootstrap-скрипт `scripts/deploy-setup.sh` (без хардкода ID аккаунтов и секретов).
+- **2026-12-16 · Спринт 1 (`S1-01..S1-06`):** схема D1 с `TenantScopedRepo`, бинарная очистка EXIF/GPS и SHA-256 дедуп, 3-слойный промпт-движок («Критика 2.0» + `user_style_overlay`), провайдеронезависимый Product AI Gateway (OpenAI adapter + 4-ступенчатый Circuit Breaker + `real_cash_cost_usd` ledger), Cloudflare Worker + React/Vite Mini App («tailor's ledger»).
+- **2026-12-16 · Autonomous Discovery Cycle #1:** на основе анализа рыночных фрикций (Whering, Indyx, Acloset, Fits, Alta) сформирован `packages/discovery` (Opportunity Solution Tree `H-01..H-06` + zero-cost eval harness) и доставлены первые Tier 0 (`$0`) фичи: `/outfit`, `/capsule` и `H-02` Privacy Proof Receipt.
 
 ## Действующие решения
-- **2026-12-16 (Конституция v1.0):** 5 принципов (Unit-Cost Discipline, Гиперперсонализация, Чистый UX + Progressive Disclosure, Evolutionary Design, Непрерывный автономный Discovery); бюджет Phase 1 — рабочий потолок API `$300/мес` (внутри `$500` кредита OpenAI, hard cap `≤$450`), реальный `Unit-Cost ≤ $0,05/сессия`; Guardrails — Onboarding `>50%`, `D7 >= 20%`, авто-откат при падении `D3 > 10%`.
-- **2026-12-16 (Open-Source готовность):** репозиторий стартует приватным до финального решения владельца о лицензии; в коде нет секретов, личных данных и ID аккаунтов (`wrangler.toml` в `.gitignore`).
+- **Конституция v1.0:** 5 принципов (Unit-Cost Discipline `≤ $0.05/session`, Гиперперсонализация, Чистый UX + Progressive Disclosure, Evolutionary Design, Непрерывный автономный Discovery); Guardrails — Onboarding `>50%`, `D7 >= 20%`, авто-откат при падении `D3 > 10%`.
+- **Лицензия:** публичный Open Source под MIT License (конкурентное преимущество — история шкафа, калибровка и hosted-удобство, а не скрытый исходный код).
 
 ## Следующие шаги
-1. Задать секреты Worker (`TELEGRAM_BOT_TOKEN`, `OPENAI_API_KEY`, `TELEGRAM_WEBHOOK_SECRET`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET`) и выкатить Worker + Mini App в Cloudflare.
-2. Зарегистрировать webhook Telegram и пройти dogfooding (10–20 тестовых образов) с замером реального `real_cash_cost_usd/session`.
-3. Принять решение уровня B об открытии исходного кода (MIT/Apache-2.0 vs AGPL vs Private) и географии первой волны F&F.
-
-## Бэклог
-| Что | Кто | Уровень | Статус | Дата |
-| :---- | :---- | :---- | :---- | :---- |
-| Завести бота в `@BotFather` и project-scoped OpenAI API-ключ (кап `≤$450/мес`) | владелец | C | ждёт | 2026-12-16 |
-| Деплой Worker + Mini App и регистрация Telegram webhook | владелец | C | ждёт | 2026-12-16 |
-| Подтвердить лицензию Open Source и географию F&F-когорты | владелец | B | открыто | 2026-12-16 |
-| Бенчмарк 20 тестовых кейсов на живом OpenAI API (замер `$/session` и качества) | агент | A | открыто | 2026-12-16 |
+1. Запустить `./scripts/deploy-setup.sh` с токеном `@BotFather` и project-scoped `OPENAI_API_KEY`.
+2. Провести dogfooding (10–20 образов) с замером реального `real_cash_cost_usd/session` и калибровкой промпта.
+3. Запустить F&F-когорту и цикл Autonomous Discovery #2 по живым событиям `product_events`.
 
 ## Карта файлов
 - `migrations/0001_init.sql` — мультитенантная схема D1.
-- `packages/domain`, `packages/prompts`, `packages/ai-gateway` — домен, 3-слойные промпты и AI Gateway.
+- `packages/domain`, `packages/prompts`, `packages/ai-gateway`, `packages/discovery` — домен, промпты, AI Gateway и автономный Discovery/evals.
 - `apps/api`, `apps/miniapp` — Cloudflare Worker и React+Vite Telegram Mini App.
-- `tests/` — полный набор тестов изоляции, EXIF, FinOps, HMAC и e2e.
+- `scripts/deploy-setup.sh` — интерактивный bootstrap-деплой за 60 секунд.
+- `tests/` — полный набор тестов изоляции, EXIF, FinOps, HMAC, капсул и Discovery evals.
