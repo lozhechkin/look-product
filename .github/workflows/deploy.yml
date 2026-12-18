@@ -1,4 +1,9 @@
-name: Deploy Cloudflare Worker
+name: Deploy Cloudflare Worker (Isolated Per-Repo Contour)
+
+# Zero Blast-Radius Firewall (WP60-B4):
+# Sprezzo is an external public open-source multi-tenant product (`deploy_mode: per-repo-isolated`).
+# NEVER reuse personal/shared Deploy Hub credentials here — deploy strictly via this repository's
+# isolated main-only GitHub Environment (`production`) with dedicated per-repo secrets.
 
 on:
   push:
@@ -8,7 +13,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Runs only when repository deploy secrets are configured (keeps OSS forks green).
+    environment: production
+    # Runs only when repository/environment deploy vars & secrets are configured (keeps OSS forks green).
     if: ${{ vars.SPREZZO_DEPLOY_ENABLED == 'true' }}
     permissions:
       contents: read

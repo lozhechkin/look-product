@@ -17,10 +17,10 @@ Most wardrobe apps fail on Day 1 because they force users to photograph and tag 
 - `migrations/0001_init.sql` — Multi-tenant Cloudflare D1 (SQLite) schema.
 - `packages/domain` — Pure TypeScript domain types, `TenantScopedRepo`, JPEG EXIF stripper, SHA-256 idempotency, Guardrails v1.0 evaluator, Tier 0 `$0` travel capsule & daily outfit planner.
 - `packages/prompts` — 3-layer prompt engine (Layer 0 immutable kernel, Layer 1 Critique 2.0, Layer 2 `user_style_overlay`).
-- `packages/ai-gateway` — Provider-agnostic AI Gateway (OpenAI adapter + deterministic MockProvider), commercial cash cost ledger, 4-stage Circuit Breaker.
-- `packages/discovery` — Autonomous Discovery Opportunity Solution Tree (`H-01..H-06`) & zero-cost stress-test eval harness.
-- `apps/api` — Cloudflare Worker (Hono): Telegram webhook bot (`/start`, `/outfit`, `/capsule`, `/export`, `/delete_me`, photo flow, natural-language style overlays), HMAC `initData`-authenticated Mini App REST API, signed R2 media proxy, anonymized admin pulse.
-- `apps/miniapp` — React + Vite SPA in the editorial "tailor's ledger" aesthetic, deployed via Cloudflare Workers Static Assets (single origin, zero CORS).
+- `packages/ai-gateway` — Provider-agnostic AI Gateway (OpenAI + Gemini 2.5 adapters, automatic `FailoverModelProvider`, deterministic `MockModelProvider`), commercial cash cost ledger, 4-stage Circuit Breaker.
+- `packages/discovery` — Autonomous Discovery Opportunity Solution Tree (`H-01..H-11`) & zero-cost stress-test eval harness (`EV-01..EV-18`).
+- `apps/api` — Cloudflare Worker (Hono): Telegram webhook bot (`/start`, `/outfit`, `/capsule`, `/digest`, `/style`, `/help`, `/export`, `/delete_me`, photo flow with `5 photos/hour` D1 rate-limit, natural-language style overlays), HMAC `initData`-authenticated Mini App REST API, signed R2 media proxy, anonymized admin pulse.
+- `apps/miniapp` — React + Vite SPA following the **LDS v1** `warm-utility` design system (`brass` accent, `6px` radii, `44px` touch targets, `tabular-nums`, zero AI-slop), deployed via Cloudflare Workers Static Assets (single origin, zero CORS).
 
 ## Local Verification (Node 22+)
 ```bash
@@ -28,10 +28,17 @@ npm install
 npm run check   # typecheck + full Vitest suite (real SQLite D1) + Mini App production build
 ```
 
-## Zero-Terminal Deployment (Cloudflare Workers Builds — Recommended)
-1. In Cloudflare Dashboard, open `Workers & Pages → sprezzo-api → Settings → Build → Connect Git` and select your fork/repo (`main`).
-2. Set Build command: `npm install`, Deploy command: `npm run deploy:cf`, and Build env vars: `D1_DATABASE_ID` + `MINIAPP_URL`.
-3. In `Settings → Variables and Secrets`, add `TELEGRAM_BOT_TOKEN`, `OPENAI_API_KEY`, `TELEGRAM_WEBHOOK_SECRET`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET` (Type: Secret).
+## Isolated Per-Repo Deployment (Zero Blast-Radius Firewall)
+Sprezzo is designed as an external, multi-tenant open-source product (`deploy_mode: per-repo-isolated`). **Never share personal/central deploy credentials** with Sprezzo — always deploy through an isolated per-repo token and dedicated Worker secrets:
+
+1. **GitHub Actions (`main`-only `production` Environment — Recommended):**
+   - Create a `production` GitHub Environment restricted to the `main` branch only (protects secrets from external fork PRs).
+   - Add dedicated per-repo secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`) and variables (`SPREZZO_DEPLOY_ENABLED=true`, `MINIAPP_URL`).
+   - Every merge to `main` triggers [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) automatically.
+2. **Cloudflare Workers Builds (`Connect Git`):**
+   - Open `Workers & Pages → sprezzo-api → Settings → Build → Connect Git` (`main`), Build: `npm install`, Deploy: `npm run deploy:cf`, Build env vars: `D1_DATABASE_ID` + `MINIAPP_URL`.
+3. **Worker Runtime Secrets** (`Settings → Variables and Secrets`, isolated strictly to Sprezzo):
+   - `TELEGRAM_BOT_TOKEN`, `OPENAI_API_KEY` (and optional `GEMINI_API_KEY` for automatic failover), `TELEGRAM_WEBHOOK_SECRET`, `MEDIA_SIGNING_SECRET`, `ADMIN_SECRET`.
 
 ## 60-Second CLI Self-Hosted Deployment (Cloudflare + Telegram)
 1. Create a Telegram bot via `@BotFather` and grab `TELEGRAM_BOT_TOKEN`.
