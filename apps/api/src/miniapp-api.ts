@@ -86,11 +86,12 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const nowIso = new Date().toISOString();
     const monthPrefix = nowIso.slice(0, 7);
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const [mtdRealApiCostUsd, avgSessionCostUsd, circuit, cohorts] = await Promise.all([
+    const [mtdRealApiCostUsd, avgSessionCostUsd, circuit, cohorts, recentFeedback] = await Promise.all([
       repo.getMtdRealApiSpendUsd(monthPrefix),
       repo.getAvgSessionCostUsd(since24h),
       gateway.getCircuitState(nowIso),
       repo.getGuardrailsCohortMetrics(nowIso),
+      repo.listRecentFeedback(20),
     ]);
 
     const guardrails = evaluateGuardrails({
@@ -111,6 +112,7 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       circuit,
       cohorts,
       guardrails,
+      recentFeedback,
     });
   });
 

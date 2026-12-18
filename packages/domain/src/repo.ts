@@ -463,6 +463,7 @@ export class TenantScopedRepo {
     await this.db.prepare('DELETE FROM wardrobe_items WHERE tenant_id = ?').bind(tenantId).run();
     await this.db.prepare('DELETE FROM style_overlays WHERE tenant_id = ?').bind(tenantId).run();
     await this.db.prepare('DELETE FROM rate_limits WHERE tenant_id = ?').bind(tenantId).run();
+    await this.db.prepare('DELETE FROM user_feedback WHERE tenant_id = ?').bind(tenantId).run();
     await this.db.prepare('DELETE FROM tenants WHERE tenant_id = ?').bind(tenantId).run();
 
     return { deletedR2Keys: keys };
@@ -513,6 +514,61 @@ export class TenantScopedRepo {
       .bind(sinceIso)
       .first<Record<string, unknown>>();
     return Number(row?.avg_cost ?? 0);
+  }
+
+  async recordUserFeedback(params: {
+    tenantId: string;
+    tenantHash: string;
+    message: string;
+    category?: 'general' | 'bug' | 'idea' | 'fact_error';
+    nowIso?: string;
+  }): Promise<{ feedbackId: string }> {
+    const feedbackId = `fb_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
+    const sanitized = params.message
+      .replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]')
+      .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
+      .replace(/ghp_[A-Za-z0-9]+/g, '[REDACTED]')
+      .trim()
+      .slice(0, 1000);
+    await this.db
+      .prepare(
+        `INSERT INTO user_feedback (feedback_id, tenant_id, tenant_hash, category, message, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        feedbackId,
+        params.tenantId,
+        params.tenantHash,
+        params.category ?? 'general',
+        sanitized,
+        params.nowIso ?? new Date().toISOString()
+      )
+      .run();
+    return { feedbackId };
+  }
+
+  async listRecentFeedback(limit = 20): Promise<
+    Array<{
+      feedbackId: string;
+      tenantHashPrefix: string;
+      category: string;
+      message: string;
+      createdAt: string;
+    }>
+  > {
+    const rows = await this.db
+      .prepare(
+        'SELECT feedback_id, tenant_hash, category, message, created_at FROM user_feedback ORDER BY created_at DESC LIMIT ?'
+      )
+      .bind(limit)
+      .all<Record<string, unknown>>();
+    return rows.results.map((r) => ({
+      feedbackId: String(r.feedback_id),
+      tenantHashPrefix: String(r.tenant_hash).slice(0, 8),
+      category: String(r.category ?? 'general'),
+      message: String(r.message ?? ''),
+      createdAt: String(r.created_at),
+    }));
   }
 
   async recordProductEvent(params: {

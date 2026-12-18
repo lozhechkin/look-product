@@ -11,7 +11,7 @@ import {
   type ModelProvider,
 } from '@sprezzo/ai-gateway';
 import { TenantScopedRepo } from '@sprezzo/domain';
-import { buildGatewayFromEnv } from '../apps/api/src/index.js';
+import { buildGatewayFromEnv, createApp } from '../apps/api/src/index.js';
 import { handleTelegramUpdate, type TelegramClient } from '../apps/api/src/telegram-bot.js';
 import type { WorkerEnv } from '../apps/api/src/env.js';
 import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';
@@ -409,5 +409,88 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
     const gemini = new GeminiModelProvider({ apiKey: 'AIzaTest', fetchImpl: strictGeminiFetch });
     const gRes = await gemini.invoke({ tier: 'tier1', model: 'gemini-2.5-flash', systemPrompt: 's', userText: 'u' });
     expect(gRes.provider).toBe('gemini');
+  });
+
+  it('handles /feedback direct-to-PO flow at $0, redacts secrets, exposes anonymized pulse, and wipes on /delete_me', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media);
+    const sent: string[] = [];
+
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      },
+    };
+
+    // 1. Bare /feedback prompts for message
+    const promptRes = await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 601 }, chat: { id: 601 }, text: '/feedback' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T13:20:00Z',
+    });
+    expect(promptRes.action).toBe('feedback_prompted');
+    expect(sent[0]).toContain('/feedback');
+
+    // 2. Submitting feedback saves sanitized message at $0 API cost
+    const subRes = await handleTelegramUpdate({
+      update: {
+        update_id: 2,
+        message: {
+          message_id: 2,
+          from: { id: 601 },
+          chat: { id: 601 },
+          text: '/feedback Не узнал мою куртку, вот случайный ключ sk-secret123456',
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T13:21:00Z',
+    });
+    expect(subRes.action).toBe('feedback_submitted');
+    expect(sent[1]).toContain('продуктовому агенту');
+    expect(await repo.getMtdRealApiSpendUsd('2026-12')).toBe(0);
+
+    // 3. /api/admin/pulse surfaces anonymized recentFeedback with redacted key and zero tenantId
+    const app = createApp(() => ({ repo, gateway, telegramClient: tg }));
+    const pulseRes = await app.request(
+      'http://localhost/api/admin/pulse',
+      { headers: { Authorization: 'Bearer admin-secret' } },
+      env
+    );
+    expect(pulseRes.status).toBe(200);
+    const pulse = (await pulseRes.json()) as {
+      recentFeedback: Array<{ feedbackId: string; tenantHashPrefix: string; message: string; tenantId?: string }>;
+    };
+    expect(pulse.recentFeedback.length).toBe(1);
+    expect(pulse.recentFeedback[0]!.message).toContain('Не узнал мою куртку');
+    expect(pulse.recentFeedback[0]!.message).not.toContain('sk-secret123456');
+    expect(pulse.recentFeedback[0]!.message).toContain('[REDACTED]');
+    expect(pulse.recentFeedback[0]!.tenantId).toBeUndefined();
+
+    // 4. /delete_me wipes user_feedback as part of Right-to-Exit
+    await handleTelegramUpdate({
+      update: { update_id: 3, message: { message_id: 3, from: { id: 601 }, chat: { id: 601 }, text: '/delete_me' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T13:22:00Z',
+    });
+    expect((await repo.listRecentFeedback(20)).length).toBe(0);
   });
 });
