@@ -30,6 +30,18 @@ export const DEFAULT_OVERLAY_RULES: StyleOverlayRules = {
   customRules: [],
 };
 
+export function buildHourlyPhotoBucket(nowIso: string): { bucketKey: string; expiresAtIso: string } {
+  const hourPrefix = nowIso.slice(0, 13); // YYYY-MM-DDTHH
+  const hourStartMs = Date.parse(`${hourPrefix}:00:00Z`);
+  const expiresAtIso = Number.isNaN(hourStartMs)
+    ? new Date(Date.now() + 3600_000).toISOString()
+    : new Date(hourStartMs + 3600_000).toISOString();
+  return {
+    bucketKey: `photo_hour:${hourPrefix}`,
+    expiresAtIso,
+  };
+}
+
 /**
  * Enforces strict row-level multi-tenant isolation by requiring an explicit tenantId
  * on every user-facing data read/write operation.
@@ -195,6 +207,40 @@ export class TenantScopedRepo {
       .bind(tenantId, `${monthPrefix}%`)
       .first<Record<string, unknown>>();
     return Number(row?.cnt ?? 0);
+  }
+
+  /**
+   * Checks and increments a tenant-scoped rate-limit bucket (e.g. 5 photos/hour anti-abuse).
+   * Does not increment once the limit is reached so blocked retries never inflate counts.
+   */
+  async checkAndConsumeRateLimit(params: {
+    tenantId: string;
+    bucketKey: string;
+    limit: number;
+    expiresAtIso: string;
+  }): Promise<{ allowed: boolean; currentCount: number; limit: number }> {
+    const limit = Math.max(1, Math.floor(params.limit));
+    const existing = await this.db
+      .prepare('SELECT count FROM rate_limits WHERE tenant_id = ? AND bucket_key = ?')
+      .bind(params.tenantId, params.bucketKey)
+      .first<Record<string, unknown>>();
+    const currentCount = Number(existing?.count ?? 0);
+    if (currentCount >= limit) {
+      return { allowed: false, currentCount, limit };
+    }
+
+    await this.db
+      .prepare(
+        `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(tenant_id, bucket_key) DO UPDATE SET
+           count = count + 1,
+           expires_at = excluded.expires_at`
+      )
+      .bind(params.tenantId, params.bucketKey, params.expiresAtIso)
+      .run();
+
+    return { allowed: true, currentCount: currentCount + 1, limit };
   }
 
   async saveLookWithPhotoAndItems(params: {

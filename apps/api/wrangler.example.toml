@@ -25,13 +25,18 @@ bucket_name = "look-product-media"
 [vars]
 WORKING_MONTHLY_API_CAP_USD = "300"
 MAX_SESSION_COST_USD = "0.05"
+HOURLY_PHOTO_LIMIT = "5"
+AI_PROVIDER = "openai"
 TIER1_MODEL = "gpt-4o-mini"
 TIER2_MODEL = "gpt-4.1"
+GEMINI_TIER1_MODEL = "gemini-2.5-flash"
+GEMINI_TIER2_MODEL = "gemini-2.5-pro"
 MINIAPP_URL = "https://<YOUR_WORKER_DOMAIN>"
 
 # Secrets (set via `wrangler secret put <NAME>`, NEVER in this file):
 # - TELEGRAM_BOT_TOKEN
 # - TELEGRAM_WEBHOOK_SECRET
 # - OPENAI_API_KEY
+# - GEMINI_API_KEY (optional: enables Gemini primary or automatic OpenAI <-> Gemini failover)
 # - MEDIA_SIGNING_SECRET
 # - ADMIN_SECRET

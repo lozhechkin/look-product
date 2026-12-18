@@ -13,12 +13,12 @@ import type { WorkerEnv } from '../apps/api/src/env.js';
 import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';
 
 describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt', () => {
-  it('passes all 15 zero-cost Autonomous Discovery stress-test evals and has H-01..H-09 tree', () => {
-    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(9);
+  it('passes all 18 zero-cost Autonomous Discovery stress-test evals and has H-01..H-11 tree', () => {
+    expect(DISCOVERY_OPPORTUNITY_TREE.length).toBeGreaterThanOrEqual(11);
     const report = runAutonomousDiscoveryEval();
     expect(report.failed).toBe(0);
     expect(report.passed).toBe(report.total);
-    expect(report.total).toBe(15);
+    expect(report.total).toBe(18);
   });
 
   it('builds a deterministic Tier 0 ($0) travel capsule with <=2 shoes and explicit wardrobe gaps', () => {
