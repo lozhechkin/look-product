@@ -1,11 +1,13 @@
+/* LDS v1 — Archetype D: warm-utility, Accent: brass (light + dark, zero AI-slop) */
 :root {
   --bg: #f6f1e7;
   --surface: #fbf8f2;
   --ink: #2c221b;
   --ink-muted: #6c5b4d;
-  --accent: #c59220;
+  --accent: #b58214;
   --border: #e1d6c5;
   --danger: #9f2d20;
+  --radius: 6px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -86,9 +88,9 @@ h3 {
 }
 
 .tabs button {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   font-size: 12px;
@@ -111,7 +113,7 @@ h3 {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 14px;
 }
 
@@ -126,6 +128,7 @@ h3 {
   font-size: 13px;
   color: var(--ink-muted);
   margin: 4px 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .code {
@@ -133,20 +136,22 @@ h3 {
   font-size: 12px;
   font-weight: 700;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .score {
   font-weight: 700;
   font-size: 13px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .look-img {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin: 10px 0;
   display: block;
 }
@@ -185,9 +190,9 @@ button.btn-primary,
 button.btn-secondary,
 button.btn-ghost,
 button.btn-danger {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -221,7 +226,7 @@ button.btn-danger {
   width: 100%;
   padding: 10px;
   margin: 10px 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--ink);
@@ -231,7 +236,7 @@ button.btn-danger {
 .notice {
   background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 10px 12px;
   font-size: 13px;
   margin: 0 0 12px;
@@ -251,4 +256,23 @@ button.btn-danger {
   cursor: pointer;
   padding: 0;
   font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
