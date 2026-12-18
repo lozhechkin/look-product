@@ -120,7 +120,15 @@ export function validateCritiqueVerdict(raw: unknown): CritiqueVerdict {
   };
 }
 
-export function formatCritiqueForTelegram(verdict: CritiqueVerdict, itemsSummary: string[]): string {
+export interface CritiqueItemsDisplay {
+  newlyAdded?: string[];
+  matchedExisting?: string[];
+}
+
+export function formatCritiqueForTelegram(
+  verdict: CritiqueVerdict,
+  itemsSummary: string[] | CritiqueItemsDisplay
+): string {
   const headline =
     verdict.status === 'complete'
       ? `Оценка: ${verdict.score}/10 (${verdict.confidence}) — ${verdict.comparison}`
@@ -133,8 +141,19 @@ export function formatCritiqueForTelegram(verdict: CritiqueVerdict, itemsSummary
     `Проба: ${verdict.actionableProbe}`,
   ];
 
-  if (itemsSummary.length > 0) {
-    lines.push('', 'Найдено в гардеробе (подтверди в 1 тап кнопками ниже):', ...itemsSummary.map((s) => `• ${s}`));
+  const newlyAdded = Array.isArray(itemsSummary) ? itemsSummary : (itemsSummary.newlyAdded ?? []);
+  const matchedExisting = Array.isArray(itemsSummary) ? [] : (itemsSummary.matchedExisting ?? []);
+
+  if (matchedExisting.length > 0) {
+    lines.push('', 'Узнано из твоего шкафа:', ...matchedExisting.map((s) => `• ${s}`));
+  }
+
+  if (newlyAdded.length > 0) {
+    lines.push(
+      '',
+      'Добавлено в гардероб с фото (подтверди в 1 тап кнопками ниже):',
+      ...newlyAdded.map((s) => `• ${s}`)
+    );
   }
 
   return lines.join('\n');

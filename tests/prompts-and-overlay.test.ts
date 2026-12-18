@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   composeCritiqueSystemPrompt,
+  formatCritiqueForTelegram,
   heuristicParseOverlayInstruction,
   LAYER_0_IMMUTABLE_KERNEL,
   validateCritiqueVerdict,
@@ -39,5 +40,33 @@ describe('3-Layer Prompt Architecture (Critique 2.0 + user_style_overlay)', () =
         score: 8.5, // fractional half-points forbidden by Critique 2.0
       })
     ).toThrow();
+  });
+
+  it('distinguishes newly added garments from matched existing closet items in Telegram copy', () => {
+    const verdict = validateCritiqueVerdict({
+      status: 'complete',
+      score: 8,
+      confidence: 'high',
+      comparison: 'Первая опорная точка.',
+      whatWorks: 'Чистый баланс верха и низа.',
+      mainConstraint: { kind: 'taste', text: 'Можно варьировать обувь.' },
+      actionableProbe: 'Попробовать замшевые лоферы.',
+      anchorLookIds: [],
+    });
+
+    const firstPhotoText = formatCritiqueForTelegram(verdict, {
+      newlyAdded: ['TOPS-001: Голубая рубашка'],
+      matchedExisting: [],
+    });
+    expect(firstPhotoText).toContain('Добавлено в гардероб с фото');
+    expect(firstPhotoText).not.toContain('Найдено в гардеробе');
+    expect(firstPhotoText).not.toContain('Узнано из твоего шкафа');
+
+    const repeatPhotoText = formatCritiqueForTelegram(verdict, {
+      newlyAdded: ['JCKT-001: Тёмно-синий пиджак'],
+      matchedExisting: ['TOPS-001: Голубая рубашка'],
+    });
+    expect(repeatPhotoText).toContain('Узнано из твоего шкафа:');
+    expect(repeatPhotoText).toContain('Добавлено в гардероб с фото');
   });
 });
