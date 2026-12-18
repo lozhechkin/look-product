@@ -131,7 +131,10 @@ export async function handleTelegramUpdate(params: {
         featureFlags: { lookId },
         nowIso,
       });
-      await tg.answerCallbackQuery(update.callback_query.id, 'Зафиксировал ошибку факта — учту в калибровке.');
+      await tg.answerCallbackQuery(
+        update.callback_query.id,
+        'Зафиксировал ошибку факта! Детали можно уточнить через /feedback <текст>'
+      );
       return { ok: true, action: 'feedback_hallucination_flag' };
     }
 
@@ -166,7 +169,7 @@ export async function handleTelegramUpdate(params: {
         '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
         '',
         '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
-        'Команды: /outfit [повод] — образы из шкафа ($0), /capsule [дни повод] — капсула ($0), /digest — дайджест ($0), /style — твой стиль, /help — справка, /export — выгрузка, /delete_me — удаление.',
+        'Команды: /outfit [повод] — образы из шкафа ($0), /capsule [дни повод] — капсула ($0), /digest — дайджест ($0), /style — твой стиль, /feedback — написать PO, /help — справка, /export — выгрузка, /delete_me — удаление.',
       ].join('\n'),
       miniAppMarkup
     );
@@ -318,6 +321,7 @@ export async function handleTelegramUpdate(params: {
         '• /capsule [дни повод] — капсула в поездку (например, /capsule 3 командировка дождь)',
         '• /digest — дайджест гардероба за 7 дней и «забытые» вещи',
         '• /style — посмотреть текущие настройки стиля (/style reset — сброс)',
+        '• /feedback <текст> — отправить идею, баг или отзыв напрямую продуктовому агенту (анонимно)',
         '',
         'Приватность и данные:',
         '• /export — выгрузка данных (JSON в Mini App)',
@@ -325,6 +329,50 @@ export async function handleTelegramUpdate(params: {
       ].join('\n')
     );
     return { ok: true, action: 'help_sent' };
+  }
+
+  // 4g) Tier 0 ($0) Direct-to-PO anonymized feedback (/feedback <text>)
+  if (text === '/feedback' || /^\/feedback(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i.test(text)) {
+    const feedbackBody = text.replace(/^\/feedback(?:@[A-Za-z0-9_]+)?\s*/i, '').trim();
+    if (!feedbackBody) {
+      await tg.sendMessage(
+        chatId,
+        [
+          'Напиши отзыв, идею или описание бага одним сообщением после команды, например:',
+          '/feedback не узнал мою куртку из прошлого фото',
+          '',
+          'Сообщение уйдёт напрямую продуктовому агенту Sprezzo — анонимно, без привязки к твоим фото и контактам ($0).',
+        ].join('\n')
+      );
+      return { ok: true, action: 'feedback_prompted' };
+    }
+
+    const dayPrefix = nowIso.slice(0, 10);
+    const dayExpiresIso = new Date(Date.parse(`${dayPrefix}T00:00:00Z`) + 24 * 3600_000).toISOString();
+    const fbRate = await repo.checkAndConsumeRateLimit({
+      tenantId: tenant.tenantId,
+      bucketKey: `feedback_day:${dayPrefix}`,
+      limit: 10,
+      expiresAtIso: dayExpiresIso,
+    });
+    if (!fbRate.allowed) {
+      await tg.sendMessage(chatId, 'Дневной лимит сообщений в /feedback (10/день) исчерпан. Попробуй снова завтра.');
+      return { ok: true, action: 'feedback_rate_limit_reached' };
+    }
+
+    await repo.recordUserFeedback({
+      tenantId: tenant.tenantId,
+      tenantHash: tgHash,
+      message: feedbackBody,
+      category: 'general',
+      nowIso,
+    });
+    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'feedback_submitted', nowIso });
+    await tg.sendMessage(
+      chatId,
+      'Спасибо! Передал напрямую продуктовому агенту Sprezzo (анонимно, без привязки к твоим фото и контактам).'
+    );
+    return { ok: true, action: 'feedback_submitted' };
   }
 
   // 5) Morning selfie photo flow (Zero-EXIF + SHA-256 dedup + 3-Tier Gateway)

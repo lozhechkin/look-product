@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import type { SqlDatabase, SqlStatement } from '@sprezzo/domain';
@@ -6,13 +6,18 @@ import type { MediaBucket } from '../../apps/api/src/env.js';
 
 /**
  * Real in-memory SQLite adapter matching Cloudflare D1's prepare/bind/first/all/run API,
- * executing the exact migrations/0001_init.sql schema.
+ * executing all migrations/*.sql in sorted order.
  */
 export function createSqliteD1(): SqlDatabase {
   const sqlite = new DatabaseSync(':memory:');
-  const migrationPath = resolve(process.cwd(), 'migrations/0001_init.sql');
-  const sql = readFileSync(migrationPath, 'utf-8');
-  sqlite.exec(sql);
+  const migrationsDir = resolve(process.cwd(), 'migrations');
+  const files = readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of files) {
+    const sql = readFileSync(resolve(migrationsDir, file), 'utf-8');
+    sqlite.exec(sql);
+  }
 
   return {
     prepare(query: string): SqlStatement {
