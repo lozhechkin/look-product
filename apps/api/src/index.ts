@@ -5,10 +5,11 @@ import { createApp } from './miniapp-api.js';
 
 const app = createApp((env: WorkerEnv) => {
   const repo = new TenantScopedRepo(env.DB);
+  const openAiKey = env.OPENAI_API_KEY?.trim() ?? '';
   const provider =
-    env.USE_MOCK_AI === 'true' || !env.OPENAI_API_KEY
+    env.USE_MOCK_AI === 'true' || !openAiKey
       ? new MockModelProvider()
-      : new OpenAIModelProvider({ apiKey: env.OPENAI_API_KEY });
+      : new OpenAIModelProvider({ apiKey: openAiKey });
 
   const gateway = new ProductAIGateway(
     provider,
