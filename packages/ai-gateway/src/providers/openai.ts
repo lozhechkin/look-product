@@ -33,10 +33,11 @@ export class OpenAIModelProvider implements ModelProvider {
       });
     }
 
+    const apiKey = this.cfg.apiKey.trim();
     const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${this.cfg.apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -52,7 +53,9 @@ export class OpenAIModelProvider implements ModelProvider {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`OpenAI API HTTP ${res.status}: ${errText.slice(0, 200)}`);
+      const snippet = errText.replace(/\s+/g, ' ').slice(0, 300);
+      console.error('OPENAI_HTTP_ERROR', res.status, req.model, snippet);
+      throw new Error(`OpenAI API HTTP ${res.status} (${req.model}): ${snippet}`);
     }
 
     const body = (await res.json()) as {

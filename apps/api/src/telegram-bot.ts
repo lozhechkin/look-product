@@ -70,7 +70,7 @@ export function createLiveTelegramClient(botToken: string, fetchImpl: typeof fet
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
-  const chunk = 0x8000;
+  const chunk = 0x4000;
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
@@ -366,7 +366,20 @@ export async function handleTelegramUpdate(params: {
         );
         return { ok: true, action: 'budget_kill_switch' };
       }
-      throw err;
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const safeMsg = rawMsg.replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]').slice(0, 220);
+      console.error('PHOTO_FLOW_ERROR', safeMsg);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'photo_error',
+        featureFlags: { error: safeMsg },
+        nowIso,
+      });
+      await tg.sendMessage(
+        chatId,
+        `Не удалось разобрать фото (${safeMsg.slice(0, 140)}). Попробуй ещё раз чуть позже — ошибка зафиксирована в диагностике.`
+      );
+      return { ok: true, action: 'photo_error' };
     }
   }
 
