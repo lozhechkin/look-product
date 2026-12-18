@@ -4,6 +4,7 @@ import {
   FailoverModelProvider,
   GeminiModelProvider,
   MockModelProvider,
+  OpenAIModelProvider,
   ProductAIGateway,
   type ModelInvocationRequest,
   type ModelInvocationResult,
@@ -372,5 +373,41 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
     });
     expect(styleReset.action).toBe('style_reset');
     expect(sent[4]).toContain('сброшен');
+  });
+
+  it('never binds fetch to provider instance (prevents Cloudflare Workers Illegal invocation)', async () => {
+    const strictOpenAiFetch = async function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{"garments":[]}' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 5 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    } as unknown as typeof fetch;
+
+    const strictGeminiFetch = async function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"garments":[]}' }] } }],
+          usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    } as unknown as typeof fetch;
+
+    const openai = new OpenAIModelProvider({ apiKey: 'sk-test', fetchImpl: strictOpenAiFetch });
+    const oRes = await openai.invoke({ tier: 'tier1', model: 'gpt-4o-mini', systemPrompt: 's', userText: 'u' });
+    expect(oRes.provider).toBe('openai');
+
+    const gemini = new GeminiModelProvider({ apiKey: 'AIzaTest', fetchImpl: strictGeminiFetch });
+    const gRes = await gemini.invoke({ tier: 'tier1', model: 'gemini-2.5-flash', systemPrompt: 's', userText: 'u' });
+    expect(gRes.provider).toBe('gemini');
   });
 });
