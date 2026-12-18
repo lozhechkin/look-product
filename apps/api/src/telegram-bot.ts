@@ -442,11 +442,14 @@ export async function handleTelegramUpdate(params: {
         recentLooks.length === 0
           ? '\n\n🔒 Privacy receipt: EXIF/GPS вырезан на лету до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.'
           : '';
+      const newlyAdded = saved.items
+        .filter((i) => !i.confirmedByUser && i.wearCount <= 1)
+        .map((i) => `${i.code}: ${i.title}`);
+      const matchedExisting = saved.items
+        .filter((i) => i.confirmedByUser || i.wearCount > 1)
+        .map((i) => `${i.code}: ${i.title}`);
       const replyText =
-        formatCritiqueForTelegram(
-          analysis.verdict,
-          saved.items.map((i) => `${i.code}: ${i.title}`)
-        ) + privacyReceipt;
+        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }) + privacyReceipt;
       await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
       return { ok: true, action: 'look_analyzed' };
     } catch (err) {
