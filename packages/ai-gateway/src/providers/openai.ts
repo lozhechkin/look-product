@@ -17,7 +17,7 @@ export class OpenAIModelProvider implements ModelProvider {
 
   constructor(private readonly cfg: OpenAIProviderConfig) {
     this.baseUrl = (cfg.baseUrl ?? 'https://api.openai.com/v1').replace(/\/$/, '');
-    this.fetchImpl = cfg.fetchImpl ?? fetch;
+    this.fetchImpl = cfg.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   async invoke(req: ModelInvocationRequest): Promise<ModelInvocationResult> {
@@ -34,7 +34,8 @@ export class OpenAIModelProvider implements ModelProvider {
     }
 
     const apiKey = this.cfg.apiKey.trim();
-    const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+    const fetchFn = this.fetchImpl;
+    const res = await fetchFn(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,

@@ -17,7 +17,7 @@ export class GeminiModelProvider implements ModelProvider {
 
   constructor(private readonly cfg: GeminiProviderConfig) {
     this.baseUrl = (cfg.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
-    this.fetchImpl = cfg.fetchImpl ?? fetch;
+    this.fetchImpl = cfg.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   async invoke(req: ModelInvocationRequest): Promise<ModelInvocationResult> {
@@ -34,7 +34,8 @@ export class GeminiModelProvider implements ModelProvider {
 
     const apiKey = this.cfg.apiKey.trim();
     const url = `${this.baseUrl}/models/${encodeURIComponent(req.model)}:generateContent`;
-    const res = await this.fetchImpl(url, {
+    const fetchFn = this.fetchImpl;
+    const res = await fetchFn(url, {
       method: 'POST',
       headers: {
         'x-goog-api-key': apiKey,
