@@ -1,0 +1,376 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computeRealCashCostUsd,
+  FailoverModelProvider,
+  GeminiModelProvider,
+  MockModelProvider,
+  ProductAIGateway,
+  type ModelInvocationRequest,
+  type ModelInvocationResult,
+  type ModelProvider,
+} from '@sprezzo/ai-gateway';
+import { TenantScopedRepo } from '@sprezzo/domain';
+import { buildGatewayFromEnv } from '../apps/api/src/index.js';
+import { handleTelegramUpdate, type TelegramClient } from '../apps/api/src/telegram-bot.js';
+import type { WorkerEnv } from '../apps/api/src/env.js';
+import { createInMemoryR2, createSqliteD1 } from './helpers/sqlite-d1.js';
+
+function makeEnv(db: ReturnType<typeof createSqliteD1>, media: ReturnType<typeof createInMemoryR2>, extra?: Partial<WorkerEnv>): WorkerEnv {
+  return {
+    DB: db,
+    MEDIA: media,
+    TELEGRAM_BOT_TOKEN: 'test-token',
+    TELEGRAM_WEBHOOK_SECRET: 'test-secret',
+    OPENAI_API_KEY: 'test-openai-key',
+    MEDIA_SIGNING_SECRET: 'media-secret',
+    ADMIN_SECRET: 'admin-secret',
+    WORKING_MONTHLY_API_CAP_USD: '300',
+    MAX_SESSION_COST_USD: '0.05',
+    HOURLY_PHOTO_LIMIT: '5',
+    MINIAPP_URL: 'https://example.workers.dev',
+    ...extra,
+  };
+}
+
+describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /style & /help', () => {
+  it('enforces 5 photos/hour anti-abuse limit, exempts SHA-256 duplicates, and resets next hour', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media);
+    const sent: string[] = [];
+
+    const photoMap = new Map<string, Uint8Array>();
+    for (let i = 1; i <= 7; i++) {
+      photoMap.set(`file_${i}`, new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, i, i * 3, 0xff, 0xd9]));
+    }
+
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes(fileId) {
+        return photoMap.get(fileId)!;
+      },
+    };
+
+    // First 5 unique photos within 08:00..08:59 succeed
+    for (let i = 1; i <= 5; i++) {
+      const res = await handleTelegramUpdate({
+        update: {
+          update_id: i,
+          message: {
+            message_id: i,
+            from: { id: 901 },
+            chat: { id: 901 },
+            photo: [{ file_id: `file_${i}`, width: 800, height: 1200, file_size: 1000 }],
+          },
+        },
+        env,
+        repo,
+        gateway,
+        media,
+        tg,
+        nowIso: `2026-12-18T08:0${i}:00Z`,
+      });
+      expect(res.action).toBe('look_analyzed');
+    }
+
+    // Re-uploading photo #1 (SHA-256 duplicate) hits $0 dedup and is NOT blocked by hourly limit
+    const dupRes = await handleTelegramUpdate({
+      update: {
+        update_id: 10,
+        message: {
+          message_id: 10,
+          from: { id: 901 },
+          chat: { id: 901 },
+          photo: [{ file_id: 'file_1', width: 800, height: 1200, file_size: 1000 }],
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T08:10:00Z',
+    });
+    expect(dupRes.action).toBe('photo_dedup_hit');
+
+    // 6th unique photo within the same hour is blocked with hourly_rate_limit_reached
+    const blockedRes = await handleTelegramUpdate({
+      update: {
+        update_id: 11,
+        message: {
+          message_id: 11,
+          from: { id: 901 },
+          chat: { id: 901 },
+          photo: [{ file_id: 'file_6', width: 800, height: 1200, file_size: 1000 }],
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T08:11:00Z',
+    });
+    expect(blockedRes.action).toBe('hourly_rate_limit_reached');
+    expect(sent[sent.length - 1]).toContain('не более 5 новых фото в час');
+
+    // Next hour (09:00 UTC) opens a fresh hourly bucket and allows photo #6
+    const nextHourRes = await handleTelegramUpdate({
+      update: {
+        update_id: 12,
+        message: {
+          message_id: 12,
+          from: { id: 901 },
+          chat: { id: 901 },
+          photo: [{ file_id: 'file_6', width: 800, height: 1200, file_size: 1000 }],
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T09:01:00Z',
+    });
+    expect(nextHourRes.action).toBe('look_analyzed');
+  });
+
+  it('invokes GeminiModelProvider with x-goog-api-key header, inlineData, and parses usageMetadata + cash pricing', async () => {
+    let capturedUrl = '';
+    let capturedHeaders: Record<string, string> = {};
+    let capturedBody: Record<string, unknown> = {};
+
+    const fakeFetch: typeof fetch = async (input, init) => {
+      capturedUrl = String(input);
+      capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      garments: [
+                        { category: 'jacket', title: 'Тёмно-синий блейзер', color: 'синий', fabric: 'шерсть', matchedItemId: null, confidence: 0.9 },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+          usageMetadata: {
+            promptTokenCount: 1500,
+            cachedContentTokenCount: 500,
+            candidatesTokenCount: 200,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const provider = new GeminiModelProvider({ apiKey: '  AIzaTestKey123  ', fetchImpl: fakeFetch });
+    const res = await provider.invoke({
+      tier: 'tier1',
+      model: 'gemini-2.5-flash',
+      systemPrompt: 'SYSTEM',
+      userText: 'USER',
+      imageBase64Jpeg: 'AAAA',
+      maxOutputTokens: 400,
+    });
+
+    expect(capturedUrl).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+    expect(capturedUrl).not.toContain('AIzaTestKey123');
+    expect(capturedHeaders['x-goog-api-key']).toBe('AIzaTestKey123');
+    expect((capturedBody.generationConfig as Record<string, unknown>).responseMimeType).toBe('application/json');
+    expect(res.provider).toBe('gemini');
+    expect(res.model).toBe('gemini-2.5-flash');
+    expect(res.promptTokens).toBe(1500);
+    expect(res.cachedTokens).toBe(500);
+    expect(res.completionTokens).toBe(200);
+
+    // Commercial cash pricing check: 1000 uncached * 0.30/1M + 500 cached * 0.075/1M + 200 output * 2.50/1M = 0.0008375
+    const cost = computeRealCashCostUsd({
+      model: res.model,
+      promptTokens: res.promptTokens,
+      cachedTokens: res.cachedTokens,
+      completionTokens: res.completionTokens,
+    });
+    expect(cost).toBeCloseTo(0.0008375, 5);
+  });
+
+  it('automatically fails over from primary provider error to secondary provider and logs actual provider & cost', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+
+    const failingOpenAI: ModelProvider = {
+      name: 'openai',
+      async invoke() {
+        throw new Error('OpenAI API HTTP 429 (gpt-4o-mini): insufficient_quota');
+      },
+    };
+
+    const recordedFallbackModels: string[] = [];
+    const fallbackGemini: ModelProvider = {
+      name: 'gemini',
+      async invoke(req: ModelInvocationRequest): Promise<ModelInvocationResult> {
+        recordedFallbackModels.push(req.model);
+        if (req.tier === 'tier1') {
+          return {
+            provider: 'gemini',
+            model: req.model,
+            text: JSON.stringify({
+              garments: [{ category: 'top', title: 'Белая рубашка', color: 'белый', fabric: 'хлопок', matchedItemId: null, confidence: 0.9 }],
+            }),
+            promptTokens: 1200,
+            cachedTokens: 0,
+            completionTokens: 120,
+            latencyMs: 90,
+          };
+        }
+        return {
+          provider: 'gemini',
+          model: req.model,
+          text: JSON.stringify({
+            status: 'complete',
+            score: 8,
+            confidence: 'high',
+            comparison: 'Первая опорная точка в истории.',
+            whatWorks: 'Чистый баланс верха и низа.',
+            mainConstraint: { kind: 'taste', text: 'Можно варьировать фактуру обуви.' },
+            actionableProbe: 'Попробовать замшевые лоферы.',
+            anchorLookIds: [],
+          }),
+          promptTokens: 1800,
+          cachedTokens: 0,
+          completionTokens: 220,
+          latencyMs: 140,
+        };
+      },
+    };
+
+    const failover = new FailoverModelProvider(failingOpenAI, fallbackGemini, {
+      tier1Model: 'gemini-2.5-flash',
+      tier2Model: 'gemini-2.5-pro',
+    });
+    const gateway = new ProductAIGateway(failover, repo, {
+      tier1Model: 'gpt-4o-mini',
+      tier2Model: 'gpt-4.1',
+    });
+
+    const analysis = await gateway.analyzeMorningSelfie({
+      tenantHash: 'hash_failover',
+      sessionId: 'ses_failover_1',
+      imageBase64Jpeg: 'AAAA',
+      occasion: 'офис',
+      wardrobe: [],
+      recentLooks: [],
+      overlay: null,
+      nowIso: '2026-12-18T10:00:00Z',
+    });
+
+    expect(analysis.verdict.score).toBe(8);
+    expect(recordedFallbackModels).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+
+    // Verify llm_usage_ledger recorded provider='gemini' and actual Gemini models
+    const ledger = await db
+      .prepare('SELECT provider, model, real_cash_cost_usd FROM llm_usage_ledger WHERE session_id = ? ORDER BY created_at ASC')
+      .bind('ses_failover_1')
+      .all<Record<string, unknown>>();
+    expect(ledger.results.length).toBe(2);
+    expect(ledger.results.map((r) => String(r.provider))).toEqual(['gemini', 'gemini']);
+    expect(ledger.results.map((r) => String(r.model))).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+    expect(analysis.sessionRealCostUsd).toBeGreaterThan(0);
+    expect(analysis.sessionRealCostUsd).toBeLessThan(0.05);
+  });
+
+  it('wires buildGatewayFromEnv for AI_PROVIDER=gemini with OpenAI failover and supports /style and /help commands', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const media = createInMemoryR2();
+    const sent: string[] = [];
+
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      },
+    };
+
+    const env = makeEnv(db, media, {
+      AI_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'AIzaDummyKey',
+      USE_MOCK_AI: 'true',
+    });
+    const gateway = buildGatewayFromEnv(env, repo);
+
+    // /help
+    const helpRes = await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 505 }, chat: { id: 505 }, text: '/help' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(helpRes.action).toBe('help_sent');
+    expect(sent[0]).toContain('/style');
+    expect(sent[0]).toContain('/capsule');
+
+    // /style (default)
+    const styleDef = await handleTelegramUpdate({
+      update: { update_id: 2, message: { message_id: 2, from: { id: 505 }, chat: { id: 505 }, text: '/style' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(styleDef.action).toBe('style_shown_default');
+    expect(sent[1]).toContain('Критика 2.0');
+
+    // Update style via free text
+    await handleTelegramUpdate({
+      update: { update_id: 3, message: { message_id: 3, from: { id: 505 }, chat: { id: 505 }, text: 'мой ориентир — sprezzatura' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+
+    // /style (custom)
+    const styleCustom = await handleTelegramUpdate({
+      update: { update_id: 4, message: { message_id: 4, from: { id: 505 }, chat: { id: 505 }, text: '/style' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(styleCustom.action).toBe('style_shown_custom');
+    expect(sent[3]).toContain('sprezzatura');
+
+    // /style reset ($0)
+    const styleReset = await handleTelegramUpdate({
+      update: { update_id: 5, message: { message_id: 5, from: { id: 505 }, chat: { id: 505 }, text: '/style reset' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(styleReset.action).toBe('style_reset');
+    expect(sent[4]).toContain('сброшен');
+  });
+});

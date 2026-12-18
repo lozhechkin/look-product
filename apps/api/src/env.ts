@@ -13,12 +13,17 @@ export interface WorkerEnv {
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET: string;
   OPENAI_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  AI_PROVIDER?: string;
   MEDIA_SIGNING_SECRET: string;
   ADMIN_SECRET?: string;
   WORKING_MONTHLY_API_CAP_USD?: string;
   MAX_SESSION_COST_USD?: string;
+  HOURLY_PHOTO_LIMIT?: string;
   TIER1_MODEL?: string;
   TIER2_MODEL?: string;
+  GEMINI_TIER1_MODEL?: string;
+  GEMINI_TIER2_MODEL?: string;
   MINIAPP_URL?: string;
   USE_MOCK_AI?: string;
 }

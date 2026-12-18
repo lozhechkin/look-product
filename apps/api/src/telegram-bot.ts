@@ -1,6 +1,7 @@
 import { BudgetKillSwitchError, type ProductAIGateway } from '@sprezzo/ai-gateway';
 import {
   buildDeterministicTravelCapsule,
+  buildHourlyPhotoBucket,
   buildWeeklyWardrobeDigest,
   sha256Hex,
   stripJpegExif,
@@ -165,7 +166,7 @@ export async function handleTelegramUpdate(params: {
         '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
         '',
         '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
-        'Команды: /outfit [повод] — образы из твоего шкафа ($0), /capsule [дни повод] — капсула в поездку ($0), /digest — дайджест недели ($0), /export — выгрузка, /delete_me — удаление.',
+        'Команды: /outfit [повод] — образы из шкафа ($0), /capsule [дни повод] — капсула ($0), /digest — дайджест ($0), /style — твой стиль, /help — справка, /export — выгрузка, /delete_me — удаление.',
       ].join('\n'),
       miniAppMarkup
     );
@@ -259,6 +260,73 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'digest_sent' };
   }
 
+  // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset (/style, /style reset)
+  if (text === '/style' || text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
+    if (text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
+      await repo.resetStyleOverlay(tenant.tenantId);
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_reset', nowIso });
+      await tg.sendMessage(
+        chatId,
+        'Стилевой слой сброшен к базовому протоколу «Критика 2.0» (прямой честный тон, средняя строгость).'
+      );
+      return { ok: true, action: 'style_reset' };
+    }
+
+    const overlay = await repo.getStyleOverlay(tenant.tenantId);
+    if (!overlay) {
+      await tg.sendMessage(
+        chatId,
+        [
+          'Активный режим: базовая «Критика 2.0» (прямой честный тон, средняя строгость, без лести).',
+          '',
+          'Чтобы настроить под себя, просто напиши обычным сообщением в чат:',
+          '• «смягчи тон, говори бережнее»',
+          '• «будь ещё критичнее»',
+          '• «мой ориентир — sprezzatura» или «хочу эстетику 90-х»',
+          '• «сбрось стиль» (или /style reset) — вернуть базовый режим.',
+        ].join('\n')
+      );
+      return { ok: true, action: 'style_shown_default' };
+    }
+
+    const r = overlay.compiledRules;
+    const lines = [
+      `Активный стилевой слой (v${overlay.version}):`,
+      `• Тон: ${r.tone} (строгость: ${r.strictness})`,
+      r.targetAesthetic ? `• Ориентир: ${r.targetAesthetic}` : null,
+      r.hardPreferences.length > 0 ? `• Жёсткие предпочтения: ${r.hardPreferences.join('; ')}` : null,
+      r.customRules.length > 0 ? `• Свои правила: ${r.customRules.slice(-4).join('; ')}` : null,
+      '',
+      'Напиши новое пожелание текстом в чат, чтобы дополнить слой, или /style reset для сброса к «Критике 2.0».',
+    ].filter(Boolean);
+    await tg.sendMessage(chatId, lines.join('\n'));
+    return { ok: true, action: 'style_shown_custom' };
+  }
+
+  // 4f) Tier 0 ($0) Quick Help (/help)
+  if (text === '/help') {
+    await tg.sendMessage(
+      chatId,
+      [
+        'Sprezzo — справка по командам:',
+        '',
+        '📸 Отправь фото в полный рост (с подписью повода/погоды) — получишь честный разбор и пополнение пассивного шкафа.',
+        '💬 Напиши любое текстовое пожелание — обновишь тон или эстетику разборов (например, «смягчи тон» или «ориентир — minimal»).',
+        '',
+        'Бесплатные команды из твоего шкафа ($0 API):',
+        '• /outfit [повод] — 2–3 готовых образа из твоих вещей',
+        '• /capsule [дни повод] — капсула в поездку (например, /capsule 3 командировка дождь)',
+        '• /digest — дайджест гардероба за 7 дней и «забытые» вещи',
+        '• /style — посмотреть текущие настройки стиля (/style reset — сброс)',
+        '',
+        'Приватность и данные:',
+        '• /export — выгрузка данных (JSON в Mini App)',
+        '• /delete_me — полное удаление фото, образов и гардероба (D1 + R2)',
+      ].join('\n')
+    );
+    return { ok: true, action: 'help_sent' };
+  }
+
   // 5) Morning selfie photo flow (Zero-EXIF + SHA-256 dedup + 3-Tier Gateway)
   if (msg.photo && msg.photo.length > 0) {
     const bestPhoto = msg.photo[msg.photo.length - 1]!;
@@ -280,7 +348,7 @@ export async function handleTelegramUpdate(params: {
     const cleanBytes = stripJpegExif(rawBytes);
     const sha = await sha256Hex(cleanBytes);
 
-    // SHA-256 Idempotency dedup ($0 on repeat upload!)
+    // SHA-256 Idempotency dedup ($0 on repeat upload, never burns hourly/monthly quota!)
     const duplicate = await repo.findPhotoBySha256(tenant.tenantId, sha);
     if (duplicate) {
       const existingLook = await repo.getLook(tenant.tenantId, duplicate.lookId);
@@ -291,6 +359,29 @@ export async function handleTelegramUpdate(params: {
         );
         return { ok: true, action: 'photo_dedup_hit' };
       }
+    }
+
+    // Hourly anti-abuse rate limit (Constitution §2.3: default 5 photos/hour)
+    const hourlyLimit = Math.max(1, Number(env.HOURLY_PHOTO_LIMIT ?? 5));
+    const { bucketKey, expiresAtIso } = buildHourlyPhotoBucket(nowIso);
+    const rate = await repo.checkAndConsumeRateLimit({
+      tenantId: tenant.tenantId,
+      bucketKey,
+      limit: hourlyLimit,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'rate_limit_hit',
+        featureFlags: { bucket: 'hourly_photo', limit: rate.limit, currentCount: rate.currentCount },
+        nowIso,
+      });
+      await tg.sendMessage(
+        chatId,
+        `Сработал защитный лимит: не более ${rate.limit} новых фото в час. Попробуй снова в следующем часе — гардероб, /outfit, /capsule и /digest доступны без ограничений ($0).`
+      );
+      return { ok: true, action: 'hourly_rate_limit_reached' };
     }
 
     const r2Key = `tenants/${tenant.tenantId}/photos/${sha.slice(0, 24)}.jpg`;
@@ -367,7 +458,10 @@ export async function handleTelegramUpdate(params: {
         return { ok: true, action: 'budget_kill_switch' };
       }
       const rawMsg = err instanceof Error ? err.message : String(err);
-      const safeMsg = rawMsg.replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]').slice(0, 220);
+      const safeMsg = rawMsg
+        .replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]')
+        .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
+        .slice(0, 220);
       console.error('PHOTO_FLOW_ERROR', safeMsg);
       await repo.recordProductEvent({
         tenantHash: tgHash,
